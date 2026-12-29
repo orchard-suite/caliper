@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.5](https://github.com/orchard-suite/caliper/compare/v0.0.4...v0.0.5) (2026-12-29)
+
+### Features
+
+* **caliper:** rank a repository's hottest modules ([f0bbdd1](https://github.com/orchard-suite/caliper/commit/f0bbdd10bacec7640ca172109530b28551a259c4))
+
 ## [0.0.4](https://github.com/orchard-suite/caliper/compare/v0.0.3...v0.0.4) (2026-12-29)
 
 ### Features
