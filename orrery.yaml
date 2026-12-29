@@ -1,0 +1,37 @@
+# What this repository builds, for the Orrery of an estate that reads it.
+# Muster reads this file with the repository and writes the service, its
+# domains, and its features. Caliper is a command line program: it runs on a
+# checkout, serves nothing, and calls no API.
+service: github/orchard-suite/caliper
+program: caliper
+fields:
+  category: Architecture analysis
+# Domains and features (Orchard decision 1011). The domains are the whole
+# product. A feature joins this list in the commit that ships it, never
+# before, with every door to it; a test in internal/cli holds each command
+# to exactly one feature.
+domains:
+- id: structure
+  title: Structure
+- id: history
+  title: History
+- id: readers
+  title: Readers
+- id: laws
+  title: Laws
+- id: pictures
+  title: Pictures
+- id: architect
+  title: Architect
+- id: publishing
+  title: Publishing
+- id: setup
+  title: Setup
+features:
+# Plumbing: what the program says about itself.
+- id: version
+  title: Version and help
+  domain: setup
+  status: released
+  surfaces:
+    commands: [caliper version, caliper help]

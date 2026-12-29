@@ -1,0 +1,47 @@
+name: Build
+
+# What a release publishes, through the pipeline kit (orchard-suite/pipelines).
+# The release calls this with the tag it just cut; run it by hand to build a
+# tag again.
+# It builds caliper for each platform and publishes it twice: as the release's
+# assets, and as one signed OCI artifact,
+# ghcr.io/orchard-suite/caliper:cli-<version>, so a machine or an estate's
+# forge can verify it and serve it with no GitHub credential.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+  # Needed to get an OIDC token for keyless signing.
+  id-token: write
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: orchard-suite/pipelines/actions/cli@v2
+        with:
+          tag: ${{ inputs.tag }}
+          image: ghcr.io/orchard-suite/caliper
+          name: caliper
+          package: ./cmd/caliper
+          targets: darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
+          version-var: github.com/orchard-suite/caliper/internal/cli.Version
+          prefix: cli-
+          artifact-type: application/vnd.orchard-suite.caliper.v1
+          release-assets: 'true'

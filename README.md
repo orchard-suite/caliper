@@ -1,0 +1,49 @@
+# Caliper
+
+Caliper is the architecture analyzer of the Orchard suite. It maps how a
+repository's code depends on itself, checks the repository against its own
+structure rules, and shows what changed. A caliper is the tool that
+measures a part without changing it.
+
+It is one command line program, for people and for the agents that write
+the code. It runs on a checkout. It is not a service, and it has no
+sign-in.
+
+## What it does today
+
+Only the shell is here: the program, its check, and its release. It
+measures nothing yet.
+
+| Command | What it does |
+| --- | --- |
+| `caliper help` | Lists the commands |
+| `caliper version` | Prints the version |
+
+`orrery.yaml` lists the domains the product is made of, and each feature
+from the release that ships it.
+
+## What it holds to
+
+- It ships no rule and gives no score. A repository's rules are its own.
+- Nothing requires it.
+- It writes no reader for Python. A Python repository still gets what the
+  readers for every language give.
+
+## Build it
+
+It needs Go, at the version `go.mod` names.
+
+```sh
+make build    # dist/caliper
+make check    # the whole check: format, vet, and tests
+```
+
+## Releases
+
+Each release carries the program for macOS, Linux, and Windows, on amd64
+and arm64, with a `SHA256SUMS`. The same files are one signed artifact,
+`ghcr.io/orchard-suite/caliper:cli-<version>`.
+
+## License
+
+MIT. See `LICENSE`.

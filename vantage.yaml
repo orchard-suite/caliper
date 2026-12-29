@@ -1,0 +1,8 @@
+# Where Caliper's documents, decisions, and roadmap live. It names no hub
+# and no workspace: each estate maps this repository to its hub and
+# workspace in its own Vantage settings. A decision about Caliper alone is
+# in its own registry; the suite's decision to offer it is Orchard's 0083.
+document: domains-and-features
+decisions: CAL
+roadmap: caliper/work/caliper-roadmap
+watch: [cmd/, internal/, README.md, AGENTS.md, orrery.yaml]
