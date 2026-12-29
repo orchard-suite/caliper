@@ -98,6 +98,13 @@ func TestAFileIsFollowedThroughItsHistory(t *testing.T) {
 			},
 			map[string]string{"a": "b", "b": "a"},
 		},
+		"renamed, then deleted": {
+			[]func(*gittest.Repo){
+				func(r *gittest.Repo) { r.Move("a", "x") },
+				func(r *gittest.Repo) { r.Git("rm", "-q", "x") },
+			},
+			map[string]string{"a": "", "b": "b"},
+		},
 		"deleted and brought back": {
 			[]func(*gittest.Repo){
 				func(r *gittest.Repo) { r.Git("rm", "-q", "a") },

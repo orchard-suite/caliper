@@ -145,7 +145,7 @@ func cached[T any](c *Checkout, key []string, decode func([]byte) (T, error), en
 
 // movesVersion goes up when the same two commits would be followed another
 // way.
-const movesVersion = 1
+const movesVersion = 2
 
 // movesText is git.Moves as it is kept, with each path as a part's name: a
 // path may hold bytes JSON cannot.

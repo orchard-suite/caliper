@@ -1,9 +1,11 @@
 package facts
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -192,6 +194,61 @@ func (o Owner) check() error {
 		return fmt.Errorf("facts: a unit or a file has an owner, not %s", o.Part)
 	}
 	return checkOn(o.Part, o.Reader, "an owner", o.Owner)
+}
+
+// Change is one commit: who made it, when, and the files it touched. The
+// files that change together are the ones one change names.
+type Change struct {
+	Commit string `json:"commit"`
+	// Author is one name for one person, and empty when the commit gives none.
+	Author string `json:"author"`
+	// When is in seconds since 1970 began.
+	When int64 `json:"when"`
+	// Files holds only files on the map, by the names they have there: one
+	// that is gone since is not counted here.
+	Files []Touch `json:"files"`
+}
+
+// Touch is one file a change touched.
+type Touch struct {
+	File ID `json:"file"`
+	// From is the name the file had until this change renamed it. It is what
+	// was true that day, so it never follows the file, and no part has to have
+	// it now.
+	From ID `json:"from,omitzero"`
+}
+
+// Name is the commit.
+func (c Change) Name() string { return escape(c.Commit, "") }
+
+// settled puts the files in the order of their names.
+func (c Change) settled() Change {
+	c.Files = slices.SortedFunc(slices.Values(c.Files), func(a, b Touch) int {
+		return cmp.Compare(a.File.String(), b.File.String())
+	})
+	return c
+}
+
+// check is of a settled change.
+func (c Change) check() error {
+	if c.Commit == "" {
+		return errors.New("facts: a change names no commit")
+	}
+	if len(c.Files) == 0 {
+		return fmt.Errorf("facts: the change %s touched no file", c.Commit)
+	}
+	for i, t := range c.Files {
+		if err := t.File.check(); err != nil {
+			return err
+		}
+		if t.File.grain != GrainFile || (!t.From.IsZero() && t.From.grain != GrainFile) {
+			return fmt.Errorf("facts: the change %s touched %s, which is not a file", c.Commit, t.File)
+		}
+		if i > 0 && c.Files[i-1].File == t.File {
+			return fmt.Errorf("facts: the change %s names %s twice", c.Commit, t.File)
+		}
+	}
+	return nil
 }
 
 func checkOn(part ID, reader, what string, words ...string) error {

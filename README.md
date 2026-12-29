@@ -11,8 +11,8 @@ sign-in.
 
 ## What it does today
 
-The program, its check, its release, and the map its commands will read
-are here. No reader fills the map yet, so no command measures anything.
+The program, its check, its release, the map its commands will read, and
+the first reader that fills it are here. No command reads the map yet.
 
 | Command | What it does |
 | --- | --- |
@@ -24,6 +24,14 @@ units, files, and symbols), the links between them, and what was measured,
 found, tested, and owned on each. Each fact has a name that lasts: it holds
 no line number, and it follows a file that git says was renamed. So the
 facts of two commits compare one by one.
+
+The history reader fills the map from git alone, so it works for any
+language. Each commit is one change: who made it, when, the files it
+touched, and the ones it renamed. The files that change together are the
+ones a change names. A file is followed through renames on every branch.
+A merge counts only for a file it made or renamed itself, since the commits
+it merged hold the rest. A file that is no longer there is not named. Two addresses of one person are one author
+when the repository's `.mailmap` says so.
 
 What git can answer again is cached in the clone's git directory, under
 `caliper/cache`. Deleting it changes no answer.
