@@ -11,13 +11,23 @@ sign-in.
 
 ## What it does today
 
-The program, its check, its release, the map its commands will read, and
-the first reader that fills it are here. No command reads the map yet.
-
 | Command | What it does |
 | --- | --- |
+| `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
+
+`caliper hot` works on any git repository, in any language. Heat is how
+many commits touched a module times how many lines it holds now, so what is
+big and changes often comes first. A module is the package a reader named.
+Where no reader knows the language, it is a directory and the files right in
+it. Every commit counts, and counts once for each module it touched.
+
+A command that reads the map takes `--at <commit>`, any commit in place of
+the checkout's own, and `--repo <directory>`, a repository in place of the
+one you are in. It reads what is committed, never an edit that is not. An
+answer is at most 4,000 bytes. When more is left, its last line is the call
+that reads on, of the same commit.
 
 The map holds a repository's parts at four sizes (the repository, its
 units, files, and symbols), the links between them, and what was measured,
@@ -32,6 +42,8 @@ ones a change names. A file is followed through renames on every branch.
 A merge counts only for a file it made or renamed itself, since the commits
 it merged hold the rest. A file that is no longer there is not named. Two addresses of one person are one author
 when the repository's `.mailmap` says so.
+
+The size reader counts the lines of each text file, in any language.
 
 What git can answer again is cached in the clone's git directory, under
 `caliper/cache`. Deleting it changes no answer.

@@ -14,8 +14,9 @@ var Version = "dev"
 
 // Exit codes every command keeps.
 const (
-	exitOK    = 0
-	exitUsage = 2
+	exitOK     = 0
+	exitFailed = 1
+	exitUsage  = 2
 )
 
 // command is one verb on the command line. The feature it belongs to is
@@ -34,6 +35,7 @@ func (c command) answers(word string) bool {
 // commands are every verb, in the order help lists them.
 func commands() []command {
 	return []command{
+		{name: "hot", summary: "rank the modules that are big and change often", run: runHot},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},
 		{name: "version", aliases: []string{"-v", "--version"}, summary: "print the version", run: runVersion},
 	}

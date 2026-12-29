@@ -50,6 +50,14 @@ features:
   status: released
   since: 0.0.4
   doc: caliper/domains-and-features#git-history
+- id: hot
+  title: Hot spots
+  domain: history
+  status: released
+  since: 0.0.5
+  doc: caliper/domains-and-features#hot
+  surfaces:
+    commands: [caliper hot]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

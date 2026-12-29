@@ -50,6 +50,18 @@ func Open(ctx context.Context, dir string) (*Checkout, error) {
 // CacheDir is where a repository's cache is. Deleting it changes no answer.
 func CacheDir(repo *git.Repo) string { return filepath.Join(repo.CommonDir(), "caliper", "cache") }
 
+// Commit answers the full id of the commit a revision names.
+func (c *Checkout) Commit(ctx context.Context, rev string) (string, error) {
+	return c.repo.Commit(ctx, rev)
+}
+
+// Shallow says the clone's history is cut off, so its older changes are not
+// on any map read from it.
+func (c *Checkout) Shallow() (bool, error) {
+	boundary, err := c.repo.Boundary()
+	return boundary != "", err
+}
+
 // At is the map of the commit a revision names, with each reader's facts.
 func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*facts.Map, error) {
 	commit, err := c.repo.Commit(ctx, rev)

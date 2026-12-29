@@ -127,6 +127,9 @@ type Measure struct {
 	Reader string  `json:"reader"`
 }
 
+// KindLines is the measure of how many lines a file holds.
+const KindLines = "lines"
+
 // Name is the part and the kind of measure.
 func (m Measure) Name() string { return join(m.Part.String(), escape(m.Kind, "")) }
 

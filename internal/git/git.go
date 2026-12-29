@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,22 +61,37 @@ func (r *Repo) Commit(ctx context.Context, rev string) (string, error) {
 // are not files: the first is a second name for one, and the second is
 // another repository.
 func (r *Repo) Files(ctx context.Context, commit string) ([]string, error) {
-	out, err := r.git(ctx, nil, "ls-tree", "-r", "-z", "--full-tree", commit)
+	blobs, err := r.blobs(ctx, commit)
 	if err != nil {
 		return nil, err
 	}
 	var files []string
-	for _, entry := range fields(out) {
-		mode, _, _ := strings.Cut(entry, " ")
-		_, path, found := strings.Cut(entry, "\t")
-		if !found {
-			return nil, fmt.Errorf("git: ls-tree wrote %q", entry)
-		}
-		if strings.HasPrefix(mode, "100") {
-			files = append(files, path)
-		}
+	for _, b := range blobs {
+		files = append(files, b.path)
 	}
 	return files, nil
+}
+
+// blob is one file of a commit, and the id of what it holds.
+type blob struct{ path, id string }
+
+func (r *Repo) blobs(ctx context.Context, commit string) ([]blob, error) {
+	out, err := r.git(ctx, nil, "ls-tree", "-r", "-z", "--full-tree", commit)
+	if err != nil {
+		return nil, err
+	}
+	var blobs []blob
+	for _, entry := range fields(out) {
+		about, path, found := strings.Cut(entry, "\t")
+		words := strings.Fields(about) // the mode, the type, and the id
+		if !found || len(words) != 3 {
+			return nil, fmt.Errorf("git: ls-tree wrote %q", entry)
+		}
+		if strings.HasPrefix(words[0], "100") {
+			blobs = append(blobs, blob{path, words[2]})
+		}
+	}
+	return blobs, nil
 }
 
 // Read answers what a file held at a commit.
@@ -86,19 +102,30 @@ func (r *Repo) Read(ctx context.Context, commit, path string) ([]byte, error) {
 // git runs one command on the repository. It runs in the git directory, so
 // no file in the directory Caliper was started in changes the answer.
 func (r *Repo) git(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
-	return run(ctx, stdin, append([]string{"-C", r.dir, "--git-dir=" + r.dir, "--no-replace-objects"}, args...)...)
+	return run(ctx, stdin, r.args(args)...)
+}
+
+func (r *Repo) args(args []string) []string {
+	return append([]string{"-C", r.dir, "--git-dir=" + r.dir, "--no-replace-objects"}, args...)
 }
 
 func run(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
+	var stdout bytes.Buffer
+	err := pipe(ctx, stdin, &stdout, args...)
+	return stdout.Bytes(), err
+}
+
+// pipe runs git and hands what it prints to stdout as it comes.
+func pipe(ctx context.Context, stdin []byte, stdout io.Writer, args ...string) error {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Env = Env()
 	cmd.Stdin = bytes.NewReader(stdin)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("git: %w: %s", err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("git: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	return stdout.Bytes(), nil
+	return nil
 }
 
 // ownVars are the variables that point git at one repository.
