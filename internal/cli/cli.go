@@ -37,6 +37,7 @@ func commands() []command {
 	return []command{
 		{name: "hot", summary: "rank the modules that are big and change often", run: runHot},
 		{name: "shape", summary: "say how many modules a typical change touches", run: runShape},
+		{name: "ties", summary: "show files that change together with no link between them", run: runTies},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},
 		{name: "version", aliases: []string{"-v", "--version"}, summary: "print the version", run: runVersion},
 	}

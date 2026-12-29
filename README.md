@@ -15,6 +15,7 @@ sign-in.
 | --- | --- |
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper shape` | Says how many modules a typical change touches |
+| `caliper ties` | Lists the pairs of files that often change together with no link between them |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
 
@@ -29,6 +30,18 @@ typical change touches. When it is high, or it grows, the lines between the
 modules sit in the wrong place. It is the geometric mean over the newest 200
 changes, so one commit that touched everything hardly moves it, and no commit
 is left out as too big.
+
+`caliper ties` counts the pairs of files that often change together, and
+lists the ones no link in the code explains, most often first.
+`caliper ties <file>` lists what changes with one file, named by its path
+from the repository's root. Two files often change together when at least 5
+commits touched both, and those are at least half of the commits that
+touched either. A commit of more than 50 files pairs nothing, and neither
+does a rename. A pair is left out when a link joins the two files or the
+packages they are in, or when they are in one package. Links come from the
+readers of each language. Until one reads yours, every pair is listed, and
+the answer says so. The count means the same at every commit, so `--at`
+compares a repository with its own past.
 
 A command that reads the map takes `--at <commit>`, any commit in place of
 the checkout's own, and `--repo <directory>`, a repository in place of the
