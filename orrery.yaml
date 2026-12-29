@@ -13,25 +13,35 @@ fields:
 domains:
 - id: structure
   title: Structure
+  doc: caliper/domains-and-features#structure
 - id: history
   title: History
+  doc: caliper/domains-and-features#history
 - id: readers
   title: Readers
+  doc: caliper/domains-and-features#readers
 - id: laws
   title: Laws
+  doc: caliper/domains-and-features#laws
 - id: pictures
   title: Pictures
+  doc: caliper/domains-and-features#pictures
 - id: architect
   title: Architect
+  doc: caliper/domains-and-features#architect
 - id: publishing
   title: Publishing
+  doc: caliper/domains-and-features#publishing
 - id: setup
   title: Setup
+  doc: caliper/domains-and-features#setup
 features:
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help
   domain: setup
   status: released
+  since: 0.0.1
+  doc: caliper/domains-and-features#version
   surfaces:
     commands: [caliper version, caliper help]
