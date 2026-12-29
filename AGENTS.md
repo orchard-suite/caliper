@@ -10,9 +10,10 @@ installed on machines, not a member. `README.md` says what it does today.
 | --- | --- |
 | `cmd/caliper` | The program's entry point |
 | `internal/cli` | The commands, and the test that holds them to `orrery.yaml` |
+| `internal/history` | The history engine: which module a file is in, and what the changes say of each |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
-| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history reader |
-| `internal/git` | The only code that runs git: files, where each one moved, and what each commit touched |
+| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers |
+| `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
 | `orrery.yaml` | The program, its domains, and each feature that has shipped |
@@ -34,6 +35,12 @@ meets first:
 - The map holds each commit as a change, never a count worked out from
   them. How often a file changed, who changed it, and which files change
   together are read from the changes by an engine.
+- An engine takes a map and answers a value. It runs no git and prints
+  nothing.
+- Which module a file is in is answered in one place, `history.Modules`.
+- A command that reads the map takes its flags from `newTarget` and prints
+  through `page`, which holds the answer's size limit and names the call
+  that reads more. Pin that call to the commit it answered for.
 - A file is followed through history in one place, `trace` in
   `internal/git`.
 - Caliper ships no rule and gives no score.

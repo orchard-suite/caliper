@@ -75,6 +75,9 @@ func (id ID) Grain() Grain { return id.grain }
 // name.
 func (id ID) Path() string { return id.name }
 
+// Label is the path or the name as text to print: it is always one line.
+func (id ID) Label() string { return escape(id.name, "") }
+
 // Toolchain answers the toolchain a unit's path is in, and nothing for any
 // other part.
 func (id ID) Toolchain() string {
