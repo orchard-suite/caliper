@@ -59,6 +59,13 @@ func whole(t *testing.T, backwards bool) *Map {
 		func() error { return m.AddCoverage(Coverage{file, LinesOf(7), LinesOf(3, 9), "coverage"}) },
 		func() error { return m.AddOwner(Owner{store, "team-store", "owners"}) },
 		func() error { return m.AddOwner(Owner{store, "team-data", "owners"}) },
+		func() error {
+			return m.AddChange(Change{"c1", "user@example.com", 1, []Touch{{File: file, From: File("old.go")}, {File: File("app/main.go")}}})
+		},
+		func() error {
+			return m.AddChange(Change{"c1", "user@example.com", 1, []Touch{{File: File("app/main.go")}, {File: file, From: File("old.go")}}})
+		},
+		func() error { return m.AddChange(Change{"c2", "", 2, []Touch{{File: file}}}) },
 	}
 	if backwards {
 		slices.Reverse(adds)
@@ -100,6 +107,9 @@ func TestTheMapHoldsEveryKindOfFact(t *testing.T) {
 	if len(m.Owners()) != 2 || len(m.Measures()) != 2 {
 		t.Errorf("owners %v, measures %v", m.Owners(), m.Measures())
 	}
+	if c := m.Changes(); len(c) != 2 || len(c[0].Files) != 2 || c[0].Files[1].From != File("old.go") {
+		t.Errorf("changes = %v, want c1 with two files and c2", c)
+	}
 }
 
 func TestEqualMapsAreEqualBytes(t *testing.T) {
@@ -112,7 +122,7 @@ func TestEqualMapsAreEqualBytes(t *testing.T) {
 	if encode(t, back) != text {
 		t.Error("a map does not read back as it was written")
 	}
-	if _, err := Decode(bytes.Replace([]byte(text), []byte(`"format":1`), []byte(`"format":99`), 1)); err == nil {
+	if _, err := Decode(bytes.Replace([]byte(text), []byte(`"format":`), []byte(`"format":9`), 1)); err == nil {
 		t.Error("a map of another format was read")
 	}
 }
@@ -158,6 +168,10 @@ func TestWhatIsNoFactIsRefused(t *testing.T) {
 		"a finding found 0 times":  New().AddFinding(Finding{file, "vet", "shadow", 0, "findings"}),
 		"coverage of a unit":       New().AddCoverage(Coverage{Unit("go", "x"), nil, nil, "coverage"}),
 		"an owner of a symbol":     New().AddOwner(Owner{Symbol("x"), "team-a", "owners"}),
+		"a change of no commit":    New().AddChange(Change{"", "", 1, []Touch{{File: file}}}),
+		"a change of no file":      New().AddChange(Change{"c", "", 1, nil}),
+		"a change of a unit":       New().AddChange(Change{"c", "", 1, []Touch{{File: Unit("go", "a")}}}),
+		"a change of a file twice": New().AddChange(Change{"c", "", 1, []Touch{{File: file}, {File: file, From: File("b")}}}),
 	} {
 		if err == nil {
 			t.Errorf("%s was taken", what)
@@ -171,6 +185,10 @@ func TestWhatIsNoFactIsRefused(t *testing.T) {
 	}
 	if m.AddMeasure(Measure{file, "lines", 2, "syntax"}) == nil {
 		t.Error("a measure took two values")
+	}
+	must(t, m.AddChange(Change{"c", "", 1, []Touch{{File: file}}}))
+	if m.AddChange(Change{"c", "", 2, []Touch{{File: file}}}) == nil {
+		t.Error("one commit was made at two times")
 	}
 	if err := m.Check(); err == nil || !strings.Contains(err.Error(), "unit:go:a") {
 		t.Errorf("a map that lacks a unit it names passes its check: %v", err)
@@ -215,6 +233,9 @@ func TestAFileThatIsGoneTakesItsFacts(t *testing.T) {
 	must(t, err, left.Check())
 	if len(left.Findings())+len(left.Coverage()) != 0 || len(left.Links()) != 2 || len(left.Measures()) != 1 {
 		t.Errorf("facts of a file that is gone are left:\n%s", encode(t, left))
+	}
+	if c := left.Changes(); len(c) != 1 || c[0].Commit != "c1" || len(c[0].Files) != 1 || c[0].Files[0].File != File("app/main.go") {
+		t.Errorf("changes = %v, want c1 with the file that is left", c)
 	}
 	if len(left.Owners()) != 2 {
 		t.Error("the unit lost its owners")

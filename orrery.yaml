@@ -43,6 +43,13 @@ features:
   status: released
   since: 0.0.3
   doc: caliper/domains-and-features#map
+# Plumbing: it fills the map from git, and it has no door of its own.
+- id: git-history
+  title: History reader
+  domain: readers
+  status: released
+  since: 0.0.4
+  doc: caliper/domains-and-features#git-history
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

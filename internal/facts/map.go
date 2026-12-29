@@ -19,6 +19,7 @@ type Map struct {
 	findings map[string]Finding
 	coverage map[string]Coverage
 	owners   map[string]Owner
+	changes  map[string]Change
 }
 
 // New is an empty map.
@@ -30,6 +31,7 @@ func New() *Map {
 		findings: map[string]Finding{},
 		coverage: map[string]Coverage{},
 		owners:   map[string]Owner{},
+		changes:  map[string]Change{},
 	}
 }
 
@@ -121,6 +123,19 @@ func (m *Map) AddOwner(f Owner) error {
 	return nil
 }
 
+// AddChange adds a change. A second account of the same commit is refused.
+func (m *Map) AddChange(f Change) error {
+	f = f.settled()
+	if err := f.check(); err != nil {
+		return err
+	}
+	if was, held := m.changes[f.Name()]; held && !(was.Author == f.Author && was.When == f.When && slices.Equal(was.Files, f.Files)) {
+		return fmt.Errorf("facts: two accounts of the change %s", f.Commit)
+	}
+	m.changes[f.Name()] = f
+	return nil
+}
+
 func twoReaders(name, a, b string) error {
 	return fmt.Errorf("facts: the readers %s and %s both give %q", a, b, name)
 }
@@ -155,6 +170,10 @@ func (m *Map) Coverage() []Coverage { return byName(m.coverage) }
 
 // Owners are every owner of every part.
 func (m *Map) Owners() []Owner { return byName(m.owners) }
+
+// Changes are every change, in the order of their commits' ids, which says
+// nothing of when they were made.
+func (m *Map) Changes() []Change { return byName(m.changes) }
 
 func byName[F any](held map[string]F) []F {
 	out := make([]F, 0, len(held))
@@ -197,12 +216,18 @@ func (m *Map) Check() error {
 	for _, f := range m.Owners() {
 		need(f.Part, f.Name())
 	}
+	for _, f := range m.Changes() {
+		for _, t := range f.Files {
+			need(t.File, f.Name())
+		}
+	}
 	return errors.Join(errs...)
 }
 
 // Follow answers this map under the names its files have at another commit.
 // next gives a file's path there, and false when the file is gone; a file
-// that is gone takes its facts, its symbols, and its links with it.
+// that is gone takes its facts, its symbols, and its links with it, and a
+// change goes when every file it touched has.
 func (m *Map) Follow(next func(path string) (string, bool)) (*Map, error) {
 	out := New()
 	from := map[ID]ID{}
@@ -266,12 +291,23 @@ func (m *Map) Follow(next func(path string) (string, bool)) (*Map, error) {
 			kept.Owners = append(kept.Owners, f)
 		}
 	}
+	for _, f := range d.Changes {
+		var files []Touch
+		for _, t := range f.Files {
+			if move(&t.File) {
+				files = append(files, t)
+			}
+		}
+		if f.Files = files; len(files) > 0 {
+			kept.Changes = append(kept.Changes, f)
+		}
+	}
 	return out, out.addAll(kept)
 }
 
 // Format is the shape Encode writes. It goes up when that shape, or what a
 // name is made of, changes.
-const Format = 1
+const Format = 2
 
 // document is the map as it is written: each list in the order of its names,
 // so equal maps are equal bytes.
@@ -283,10 +319,11 @@ type document struct {
 	Findings []Finding  `json:"findings"`
 	Coverage []Coverage `json:"coverage"`
 	Owners   []Owner    `json:"owners"`
+	Changes  []Change   `json:"changes"`
 }
 
 func (m *Map) document() document {
-	return document{Format, m.Parts(), m.Links(), m.Measures(), m.Findings(), m.Coverage(), m.Owners()}
+	return document{Format, m.Parts(), m.Links(), m.Measures(), m.Findings(), m.Coverage(), m.Owners(), m.Changes()}
 }
 
 func (m *Map) addAll(d document) error {
@@ -297,6 +334,7 @@ func (m *Map) addAll(d document) error {
 		each(d.Findings, m.AddFinding),
 		each(d.Coverage, m.AddCoverage),
 		each(d.Owners, m.AddOwner),
+		each(d.Changes, m.AddChange),
 	)
 }
 

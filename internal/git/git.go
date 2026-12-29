@@ -83,9 +83,10 @@ func (r *Repo) Read(ctx context.Context, commit, path string) ([]byte, error) {
 	return r.git(ctx, nil, "cat-file", "blob", commit+":"+path)
 }
 
-// git runs one command on the repository.
+// git runs one command on the repository. It runs in the git directory, so
+// no file in the directory Caliper was started in changes the answer.
 func (r *Repo) git(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
-	return run(ctx, stdin, append([]string{"--git-dir=" + r.dir, "--no-replace-objects"}, args...)...)
+	return run(ctx, stdin, append([]string{"-C", r.dir, "--git-dir=" + r.dir, "--no-replace-objects"}, args...)...)
 }
 
 func run(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {

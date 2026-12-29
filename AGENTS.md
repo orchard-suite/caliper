@@ -11,8 +11,8 @@ installed on machines, not a member. `README.md` says what it does today.
 | `cmd/caliper` | The program's entry point |
 | `internal/cli` | The commands, and the test that holds them to `orrery.yaml` |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
-| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another |
-| `internal/git` | The only code that runs git: files, and where each one moved |
+| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history reader |
+| `internal/git` | The only code that runs git: files, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
 | `orrery.yaml` | The program, its domains, and each feature that has shipped |
@@ -31,6 +31,11 @@ meets first:
   and is cached. Raise its `Version` when it would answer another way.
   Facts git cannot give again (coverage, findings, owners, plans, traces)
   join through `Map.Merge` and never enter the cache.
+- The map holds each commit as a change, never a count worked out from
+  them. How often a file changed, who changed it, and which files change
+  together are read from the changes by an engine.
+- A file is followed through history in one place, `trace` in
+  `internal/git`.
 - Caliper ships no rule and gives no score.
 - A tool for an agent carries the program's name, such as `caliper_ties`.
   A generic word is fine as a verb here, such as `caliper ties`.
@@ -52,6 +57,7 @@ Linux runner.
 
 `make check` runs gofmt, vet for macOS, Linux, and Windows, and every
 test. It has one minute for all of it, and nothing in it calls a model.
+Speed at size is timed by hand on a large checkout, never in the check.
 
 ## Delivery
 
