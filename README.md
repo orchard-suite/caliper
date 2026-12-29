@@ -11,13 +11,22 @@ sign-in.
 
 ## What it does today
 
-Only the shell is here: the program, its check, and its release. It
-measures nothing yet.
+The program, its check, its release, and the map its commands will read
+are here. No reader fills the map yet, so no command measures anything.
 
 | Command | What it does |
 | --- | --- |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
+
+The map holds a repository's parts at four sizes (the repository, its
+units, files, and symbols), the links between them, and what was measured,
+found, tested, and owned on each. Each fact has a name that lasts: it holds
+no line number, and it follows a file that git says was renamed. So the
+facts of two commits compare one by one.
+
+What git can answer again is cached in the clone's git directory, under
+`caliper/cache`. Deleting it changes no answer.
 
 `orrery.yaml` lists the domains the product is made of, and each feature
 from the release that ships it.

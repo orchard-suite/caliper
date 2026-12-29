@@ -36,6 +36,13 @@ domains:
   title: Setup
   doc: caliper/domains-and-features#setup
 features:
+# Plumbing: every command reads the map, and it has no door of its own.
+- id: map
+  title: The map
+  domain: structure
+  status: released
+  since: 0.0.3
+  doc: caliper/domains-and-features#map
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

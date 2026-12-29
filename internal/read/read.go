@@ -1,0 +1,181 @@
+// Package read fills the map of a repository at a commit. It puts the
+// repository and its files there, asks each reader for its facts, and
+// carries facts from one commit to another through git's renames.
+package read
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strconv"
+
+	"github.com/orchard-suite/caliper/internal/cache"
+	"github.com/orchard-suite/caliper/internal/facts"
+	"github.com/orchard-suite/caliper/internal/git"
+)
+
+// Reader measures one kind of thing about a repository and never judges it.
+// What it answers must follow from the commit alone, since the answer is
+// cached under the commit: a reader of anything git does not hold, such as a
+// file a test run left in the tree, is not one of these, and its facts join
+// the map through Merge.
+type Reader struct {
+	Name string
+	// Version goes up when the reader would answer the same commit another
+	// way, so an answer an older one cached is never used.
+	Version int
+	// Read answers the reader's own facts. They may name the repository and
+	// its files without adding them.
+	Read func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error)
+}
+
+// Checkout is a repository to read, with its cache.
+type Checkout struct {
+	repo  *git.Repo
+	cache *cache.Cache
+}
+
+// Open finds the repository a directory is in. Its cache sits in its git
+// directory: every worktree shares it, no commit can hold it, and it goes
+// when the clone goes.
+func Open(ctx context.Context, dir string) (*Checkout, error) {
+	repo, err := git.Open(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	return &Checkout{repo, cache.At(CacheDir(repo))}, nil
+}
+
+// CacheDir is where a repository's cache is. Deleting it changes no answer.
+func CacheDir(repo *git.Repo) string { return filepath.Join(repo.CommonDir(), "caliper", "cache") }
+
+// At is the map of the commit a revision names, with each reader's facts.
+func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*facts.Map, error) {
+	commit, err := c.repo.Commit(ctx, rev)
+	if err != nil {
+		return nil, err
+	}
+	m, err := c.files(ctx, commit)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range readers {
+		got, err := cached(c, []string{"reader", r.Name, strconv.Itoa(r.Version), commit},
+			facts.Decode, (*facts.Map).Encode,
+			func() (*facts.Map, error) { return r.Read(ctx, c.repo, commit) })
+		if err != nil {
+			return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
+		}
+		if err := m.Merge(got); err != nil {
+			return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
+		}
+	}
+	if err := m.Check(); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// files is the map every reader adds to: the repository and its files.
+func (c *Checkout) files(ctx context.Context, commit string) (*facts.Map, error) {
+	paths, err := c.repo.Files(ctx, commit)
+	if err != nil {
+		return nil, err
+	}
+	m := facts.New()
+	if err := m.AddPart(facts.Part{ID: facts.Repository()}); err != nil {
+		return nil, err
+	}
+	for _, p := range paths {
+		if err := m.AddPart(facts.Part{ID: facts.File(p), In: facts.Repository()}); err != nil {
+			return nil, err
+		}
+	}
+	return m, nil
+}
+
+// Carry answers a map of one commit under the names its files have at
+// another, so its facts compare by name with the facts found there. A file
+// that is gone takes its facts with it.
+func (c *Checkout) Carry(ctx context.Context, m *facts.Map, from, to string) (*facts.Map, error) {
+	from, err := c.repo.Commit(ctx, from)
+	if err != nil {
+		return nil, err
+	}
+	if to, err = c.repo.Commit(ctx, to); err != nil {
+		return nil, err
+	}
+	moves, err := cached(c, []string{"moves", strconv.Itoa(movesVersion), from, to},
+		decodeMoves, encodeMoves,
+		func() (git.Moves, error) { return c.repo.Moves(ctx, from, to) })
+	if err != nil {
+		return nil, err
+	}
+	return m.Follow(moves.Next)
+}
+
+// cached answers from the cache, or works the answer out and keeps it. The
+// key must hold everything the answer follows from; where the clone's
+// history is cut off is added to it here. An entry that does not read back
+// is worked out again.
+func cached[T any](c *Checkout, key []string, decode func([]byte) (T, error), encode func(T) ([]byte, error), work func() (T, error)) (T, error) {
+	var none T
+	boundary, err := c.repo.Boundary()
+	if err != nil {
+		return none, err
+	}
+	name := cache.Key(append(key, strconv.Itoa(facts.Format), boundary)...)
+	if text, held := c.cache.Get(name); held {
+		if got, err := decode(text); err == nil {
+			return got, nil
+		}
+	}
+	got, err := work()
+	if err != nil {
+		return none, err
+	}
+	text, err := encode(got)
+	if err != nil {
+		return none, err
+	}
+	c.cache.Put(name, text)
+	return got, nil
+}
+
+// movesVersion goes up when the same two commits would be followed another
+// way.
+const movesVersion = 1
+
+// movesText is git.Moves as it is kept, with each path as a part's name: a
+// path may hold bytes JSON cannot.
+type movesText struct {
+	Renamed map[facts.ID]facts.ID `json:"renamed"`
+	Gone    []facts.ID            `json:"gone"`
+}
+
+func encodeMoves(m git.Moves) ([]byte, error) {
+	t := movesText{Renamed: map[facts.ID]facts.ID{}}
+	for from, to := range m.Renamed {
+		t.Renamed[facts.File(from)] = facts.File(to)
+	}
+	for path := range m.Gone {
+		t.Gone = append(t.Gone, facts.File(path))
+	}
+	return json.Marshal(t)
+}
+
+func decodeMoves(text []byte) (git.Moves, error) {
+	var t movesText
+	m := git.Moves{Renamed: map[string]string{}, Gone: map[string]bool{}}
+	if err := json.Unmarshal(text, &t); err != nil {
+		return m, err
+	}
+	for from, to := range t.Renamed {
+		m.Renamed[from.Path()] = to.Path()
+	}
+	for _, id := range t.Gone {
+		m.Gone[id.Path()] = true
+	}
+	return m, nil
+}
