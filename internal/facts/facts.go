@@ -1,0 +1,211 @@
+package facts
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+)
+
+// LinkKind says how one part ties to another.
+type LinkKind string
+
+// The kinds of link.
+const (
+	Imports     LinkKind = "imports"
+	Calls       LinkKind = "calls"
+	Reads       LinkKind = "reads"
+	ChangesWith LinkKind = "changes-with"
+	CopyOf      LinkKind = "copy-of"
+)
+
+func (k LinkKind) known() bool {
+	switch k {
+	case Imports, Calls, Reads, ChangesWith, CopyOf:
+		return true
+	}
+	return false
+}
+
+// mutual says the link reads the same from either end.
+func (k LinkKind) mutual() bool { return k == ChangesWith || k == CopyOf }
+
+// Provenance says where a link came from.
+type Provenance string
+
+const (
+	// Declared links are read from code.
+	Declared Provenance = "declared"
+	// Resolved links are worked out from a plan, a trace, or history.
+	Resolved Provenance = "resolved"
+)
+
+// Part is one node of the map and the part it belongs to. A unit or a symbol
+// that belongs to nothing is code the repository uses and does not hold,
+// such as a third-party package.
+type Part struct {
+	ID ID `json:"id"`
+	In ID `json:"in,omitzero"`
+}
+
+// Name is the part's ID as text.
+func (p Part) Name() string { return p.ID.String() }
+
+func (p Part) check() error {
+	if err := p.ID.check(); err != nil {
+		return err
+	}
+	if p.In.IsZero() {
+		if p.ID.grain == GrainFile {
+			return fmt.Errorf("facts: %s belongs to no part", p.ID)
+		}
+		return nil
+	}
+	if err := p.In.check(); err != nil {
+		return err
+	}
+	if p.In.grain.rank() >= p.ID.grain.rank() {
+		return fmt.Errorf("facts: %s cannot belong to %s", p.ID, p.In)
+	}
+	return nil
+}
+
+// Source is one reader's word for a link.
+type Source struct {
+	Provenance Provenance `json:"provenance"`
+	Reader     string     `json:"reader"`
+}
+
+// Link ties one part to another. Several readers may see the same link; it
+// stays one link, with each of them as a source.
+type Link struct {
+	From    ID       `json:"from"`
+	To      ID       `json:"to"`
+	Kind    LinkKind `json:"kind"`
+	Sources []Source `json:"sources"`
+}
+
+// Name is the link's two ends and its kind.
+func (l Link) Name() string { return join(l.From.String(), string(l.Kind), l.To.String()) }
+
+// settled puts the ends of a mutual link in one order, so it has one name.
+func (l Link) settled() Link {
+	if l.Kind.mutual() && l.From.String() > l.To.String() {
+		l.From, l.To = l.To, l.From
+	}
+	return l
+}
+
+func (l Link) check() error {
+	if err := errors.Join(l.From.check(), l.To.check()); err != nil {
+		return err
+	}
+	if !l.Kind.known() {
+		return fmt.Errorf("facts: %q is not a kind of link", l.Kind)
+	}
+	if len(l.Sources) == 0 {
+		return fmt.Errorf("facts: the link %q has no source", l.Name())
+	}
+	for _, s := range l.Sources {
+		if s.Provenance != Declared && s.Provenance != Resolved {
+			return fmt.Errorf("facts: %q is not where a link comes from", s.Provenance)
+		}
+		if s.Reader == "" {
+			return fmt.Errorf("facts: the link %q names no reader", l.Name())
+		}
+	}
+	return nil
+}
+
+// Measure is one number about a part, such as its lines or its changes.
+type Measure struct {
+	Part   ID      `json:"part"`
+	Kind   string  `json:"kind"`
+	Value  float64 `json:"value"`
+	Reader string  `json:"reader"`
+}
+
+// Name is the part and the kind of measure.
+func (m Measure) Name() string { return join(m.Part.String(), escape(m.Kind, "")) }
+
+func (m Measure) check() error {
+	if math.IsNaN(m.Value) || math.IsInf(m.Value, 0) {
+		return fmt.Errorf("facts: the measure %q has no value", m.Name())
+	}
+	return checkOn(m.Part, m.Reader, "a measure", m.Kind)
+}
+
+// Finding is what a checker found on a part, and how many times. It says
+// nothing of how bad that is: a map holds no verdict.
+type Finding struct {
+	Part    ID     `json:"part"`
+	Checker string `json:"checker"`
+	Rule    string `json:"rule"`
+	Count   int    `json:"count"`
+	Reader  string `json:"reader"`
+}
+
+// Name is the part, the checker, and its rule.
+func (f Finding) Name() string {
+	return join(f.Part.String(), escape(f.Checker, ""), escape(f.Rule, ""))
+}
+
+func (f Finding) check() error {
+	if f.Count < 1 {
+		return fmt.Errorf("facts: the finding %q counts nothing", f.Name())
+	}
+	return checkOn(f.Part, f.Reader, "a finding", f.Checker, f.Rule)
+}
+
+// Coverage is which lines of a file or a symbol the tests ran, and which
+// they could have run and did not. The lines are its content: its name is
+// its part.
+type Coverage struct {
+	Part   ID     `json:"part"`
+	Ran    Lines  `json:"ran"`
+	Missed Lines  `json:"missed"`
+	Reader string `json:"reader"`
+}
+
+// Name is the part.
+func (c Coverage) Name() string { return c.Part.String() }
+
+func (c Coverage) check() error {
+	if g := c.Part.grain; g != GrainFile && g != GrainSymbol {
+		return fmt.Errorf("facts: coverage sits on a file or a symbol, not on %s", c.Part)
+	}
+	return checkOn(c.Part, c.Reader, "coverage")
+}
+
+// Owner is one who answers for a unit or a file. A part may have several.
+type Owner struct {
+	Part   ID     `json:"part"`
+	Owner  string `json:"owner"`
+	Reader string `json:"reader"`
+}
+
+// Name is the part and its owner.
+func (o Owner) Name() string { return join(o.Part.String(), escape(o.Owner, "")) }
+
+func (o Owner) check() error {
+	if g := o.Part.grain; g != GrainUnit && g != GrainFile {
+		return fmt.Errorf("facts: a unit or a file has an owner, not %s", o.Part)
+	}
+	return checkOn(o.Part, o.Reader, "an owner", o.Owner)
+}
+
+func checkOn(part ID, reader, what string, words ...string) error {
+	if err := part.check(); err != nil {
+		return err
+	}
+	for _, w := range append(words, reader) {
+		if w == "" {
+			return fmt.Errorf("facts: %s on %s is missing a word that names it or its reader", what, part)
+		}
+	}
+	return nil
+}
+
+// join makes one name of several words. No word holds a tab: escape writes
+// one as %09.
+func join(words ...string) string { return strings.Join(words, "\t") }
