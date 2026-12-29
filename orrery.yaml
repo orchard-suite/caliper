@@ -58,6 +58,14 @@ features:
   doc: caliper/domains-and-features#hot
   surfaces:
     commands: [caliper hot]
+- id: change-locality
+  title: Change spread
+  domain: history
+  status: released
+  since: 0.0.6
+  doc: caliper/domains-and-features#change-locality
+  surfaces:
+    commands: [caliper shape]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

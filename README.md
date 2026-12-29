@@ -14,6 +14,7 @@ sign-in.
 | Command | What it does |
 | --- | --- |
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
+| `caliper shape` | Says how many modules a typical change touches |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
 
@@ -22,6 +23,12 @@ many commits touched a module times how many lines it holds now, so what is
 big and changes often comes first. A module is the package a reader named.
 Where no reader knows the language, it is a directory and the files right in
 it. Every commit counts, and counts once for each module it touched.
+
+`caliper shape` answers one number, the change spread: how many modules a
+typical change touches. When it is high, or it grows, the lines between the
+modules sit in the wrong place. It is the geometric mean over the newest 200
+changes, so one commit that touched everything hardly moves it, and no commit
+is left out as too big.
 
 A command that reads the map takes `--at <commit>`, any commit in place of
 the checkout's own, and `--repo <directory>`, a repository in place of the

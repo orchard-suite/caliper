@@ -36,6 +36,7 @@ func (c command) answers(word string) bool {
 func commands() []command {
 	return []command{
 		{name: "hot", summary: "rank the modules that are big and change often", run: runHot},
+		{name: "shape", summary: "say how many modules a typical change touches", run: runShape},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},
 		{name: "version", aliases: []string{"-v", "--version"}, summary: "print the version", run: runVersion},
 	}
