@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.3](https://github.com/orchard-suite/caliper/compare/v0.0.2...v0.0.3) (2026-12-29)
+
+### Features
+
+* **caliper:** keep facts under names that last The map holds parts at four sizes, the links between them, and what was measured, found, tested, and owned on each. A renamed file keeps its facts through git, and deleting the cache changes no answer. ([472f2e2](https://github.com/orchard-suite/caliper/commit/472f2e2fe7dbddaa57592f93f584bb47ac6aca69))
+
 ## [0.0.2](https://github.com/orchard-suite/caliper/compare/v0.0.1...v0.0.2) (2026-12-29)
 
 ### Bug Fixes
