@@ -66,6 +66,14 @@ features:
   doc: caliper/domains-and-features#change-locality
   surfaces:
     commands: [caliper shape]
+- id: change-coupling
+  title: Files that change together
+  domain: history
+  status: released
+  since: 0.0.7
+  doc: caliper/domains-and-features#change-coupling
+  surfaces:
+    commands: [caliper ties]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

@@ -38,6 +38,9 @@ meets first:
 - An engine takes a map and answers a value. It runs no git and prints
   nothing.
 - Which module a file is in is answered in one place, `history.Modules`.
+- What "often change together" means, and which link explains a pair, is
+  in `internal/history/together.go`. A change to either breaks the count's
+  comparison with its own past, so it is a decision, never a tune.
 - A command that reads the map takes its flags from `newTarget` and prints
   through `page`, which holds the answer's size limit and names the call
   that reads more. Pin that call to the commit it answered for.
