@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.6](https://github.com/orchard-suite/caliper/compare/v0.0.5...v0.0.6) (2026-12-29)
+
+### Features
+
+* **caliper:** say how far a change spreads ([c3061b9](https://github.com/orchard-suite/caliper/commit/c3061b98ff1dde7522f2c2eaa1622708d81a0e85))
+
 ## [0.0.5](https://github.com/orchard-suite/caliper/compare/v0.0.4...v0.0.5) (2026-12-29)
 
 ### Features
