@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.9](https://github.com/orchard-suite/caliper/compare/v0.0.8...v0.0.9) (2026-12-30)
+
+### Features
+
+* **caliper:** mark the files that are tests ([0976d56](https://github.com/orchard-suite/caliper/commit/0976d563775201573b7bb6b4ca04643af24ba528))
+* **caliper:** map Terraform roots and modules ([54ad7f1](https://github.com/orchard-suite/caliper/commit/54ad7f10411575a1d79741c97efcb518af0b5f57))
+
 ## [0.0.8](https://github.com/orchard-suite/caliper/compare/v0.0.7...v0.0.8) (2026-12-30)
 
 ### Features
