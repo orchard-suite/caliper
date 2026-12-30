@@ -83,6 +83,16 @@ features:
   status: released
   since: 0.0.10
   doc: caliper/domains-and-features#typescript
+# Plumbing: every command that reads the map asks it. Its door is for the
+# landing that keeps what it read.
+- id: plans
+  title: Plans reader
+  domain: readers
+  status: released
+  since: 0.0.14
+  doc: caliper/domains-and-features#plans
+  surfaces:
+    commands: [caliper keep]
 - id: shape
   title: Shape
   domain: structure

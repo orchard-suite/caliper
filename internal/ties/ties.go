@@ -41,7 +41,7 @@ type Ties struct {
 type Tie struct {
 	ID facts.ID
 	// Files is how many files make the link, and Tests how many of those are
-	// tests.
+	// tests. It is zero for a link known only between whole units.
 	Files, Tests int
 	// Held says the repository holds the part, and does not only use it.
 	Held bool
@@ -234,7 +234,9 @@ func (t tally) add(other, file facts.ID) {
 			part, _ := t.n.m.Part(seat)
 			t.ties[seat] = &Tie{ID: seat, Held: !part.In.IsZero()}
 		}
-		t.ties[seat].Files++
+		if file.Grain() != facts.GrainUnit {
+			t.ties[seat].Files++
+		}
 		if t.n.tests[file] {
 			t.ties[seat].Tests++
 		}

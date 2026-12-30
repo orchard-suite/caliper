@@ -29,7 +29,7 @@ const (
 // Terraform reads a repository's Terraform roots and modules, and the links
 // their code declares: the modules each file calls, the providers it
 // requires, and the roots whose state it reads. What a root reads by looking
-// a thing up is known only to a plan, and is not here. It needs no sign-in
+// a thing up is known only to a plan: Plans adds that. It needs no sign-in
 // and runs nothing.
 var Terraform = Reader{Name: "terraform", Version: 1, Given: repositoryKey, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
 	code, err := terraformCode(ctx, repo, commit)
@@ -110,28 +110,8 @@ func terraformCode(ctx context.Context, repo *git.Repo, commit string) (*tfCode,
 func (c *tfCode) facts(key string) (*facts.Map, error) {
 	m := facts.New()
 	b := &builder{m: m}
-	roots := c.roots()
-	units, keeps := map[string]facts.ID{}, map[terraform.State][]facts.ID{}
-	taken := map[string]bool{}
+	units, keeps := c.named(key)
 	for _, dir := range c.dirs {
-		units[dir] = facts.Unit(TerraformModule, terraform.Local(dir))
-		if p, is := roots[dir]; is {
-			name := c.rootName(dir, p, key)
-			if taken[name] {
-				name = terraform.Local(dir)
-			}
-			taken[name] = true
-			units[dir] = facts.Unit(TerraformRoot, name)
-			states := []terraform.State{c.folders[dir].State}
-			if p != nil {
-				states = append(states, p.States...)
-			}
-			for _, s := range states {
-				if s != "" && !slices.Contains(keeps[s], units[dir]) {
-					keeps[s] = append(keeps[s], units[dir])
-				}
-			}
-		}
 		b.part(units[dir], facts.Repository())
 	}
 	for _, file := range c.own {
@@ -170,6 +150,36 @@ func (c *tfCode) facts(key string) (*facts.Map, error) {
 		b.add(m.AddFinding(facts.Finding{Part: facts.File(file), Checker: "terraform", Rule: "unread", Count: n, Reader: "terraform"}))
 	}
 	return m, b.err
+}
+
+// named answers the unit each folder is, and the roots that keep each state.
+func (c *tfCode) named(key string) (units map[string]facts.ID, keeps map[terraform.State][]facts.ID) {
+	roots := c.roots()
+	units, keeps = map[string]facts.ID{}, map[terraform.State][]facts.ID{}
+	taken := map[string]bool{}
+	for _, dir := range c.dirs {
+		units[dir] = facts.Unit(TerraformModule, terraform.Local(dir))
+		p, is := roots[dir]
+		if !is {
+			continue
+		}
+		name := c.rootName(dir, p, key)
+		if taken[name] {
+			name = terraform.Local(dir)
+		}
+		taken[name] = true
+		units[dir] = facts.Unit(TerraformRoot, name)
+		states := []terraform.State{c.folders[dir].State}
+		if p != nil {
+			states = append(states, p.States...)
+		}
+		for _, s := range states {
+			if s != "" && !slices.Contains(keeps[s], units[dir]) {
+				keeps[s] = append(keeps[s], units[dir])
+			}
+		}
+	}
+	return units, keeps
 }
 
 // roots are the folders applied on their own, each with the infra.yaml that

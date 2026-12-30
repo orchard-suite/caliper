@@ -41,6 +41,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
+| `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
@@ -79,7 +80,8 @@ file or a directory, named by its path from the repository's root, or a
 package, named as its language names it. The answer has four sections:
 
 - `used-by`: the parts that use it, with how many of their files do, and
-  how many of those are tests.
+  how many of those are tests. A link no file makes, such as one a plan
+  resolved, counts none.
 - `uses`: the parts it uses, the repository's own first.
 - `changes`: the files outside it that often change with it, the ones no
   link explains first.
@@ -144,8 +146,8 @@ beside a package behind `//go:build ignore` is not part of that package.
 The Terraform reader names every root and every module, and the links their
 code declares: the modules a file calls, the providers it requires, and the
 roots whose state it reads. It parses with the library Terraform itself
-uses. It holds no sign-in and runs no plan, so a link only a plan can work
-out, such as a lookup by name, is not there.
+uses. It holds no sign-in and runs no plan. A link only a plan can work out,
+such as a lookup by name, is the plans reader's.
 
 - A root is a folder that says where its state is kept, or that an
   `infra.yaml` applies. It goes by its name in the Orrery catalog: the
@@ -168,6 +170,52 @@ a larger file. Caliper keeps no list of its own.
 - root: github/acme/infra/network
 - root: github/acme/infra/apps/shop
 ```
+
+The plans reader adds the links between roots that a plan resolved, each
+marked `resolved by plans`, beside the `declared` ones the code gives. It
+reads the links record
+the infra tool writes beside each apply, and runs no plan and holds no
+sign-in. Bring the records of every root to a folder, and name it in
+`CALIPER_PLANS`:
+
+```sh
+az storage blob download-batch --auth-mode login --account-name acmestate \
+  --source prod --pattern '*links.json' --destination /tmp/plans/prod
+CALIPER_PLANS=/tmp/plans caliper ties apps/shop
+```
+
+- It reads every file in the folder, at any depth, whose name ends in
+  `links.json`. With all of them at once it finds links one apply could not
+  see, by matching what each root reads with what the others make.
+- A link is on the map when this repository holds a root at either end. The
+  other end may be a root of another repository.
+- The records say how things are now, so they are read for the working tree
+  and for HEAD. Any other commit has the links kept with its landing.
+- A record that does not read stops the command, since the links it held
+  would look gone.
+
+Git cannot give those links again, so a landing keeps them. `caliper keep`
+prints the text of a git note for HEAD: the links in `CALIPER_PLANS`, bound to
+HEAD's tree. It prints nothing when the last note still says the same, or
+when there are no records. It signs and pushes nothing, since whoever lands
+holds the key. With release-damnit that is one line of
+`release-please-config.json`, and the note is signed and pushed in one act
+with the commit:
+
+```json
+{ "landing-notes": { "refs/notes/caliper": "caliper keep" } }
+```
+
+A read with no records takes the links from the last note at or before the
+commit. A plain clone does not fetch notes, so fetch them once, or have each
+fetch bring them:
+
+```sh
+git fetch origin refs/notes/caliper:refs/notes/caliper
+git config --add remote.origin.fetch '+refs/notes/caliper:refs/notes/caliper'
+```
+
+A note is held to the commit it is on. Caliper does not ask who signed it.
 
 The TypeScript reader names every package of a TypeScript or JavaScript
 repository, the files in each, which files are tests, and what each file
