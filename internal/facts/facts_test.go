@@ -203,8 +203,10 @@ func TestFactsFollowARenamedFile(t *testing.T) {
 		return path, true
 	}
 	m := whole(t, false)
-	moved, err := m.Follow(next)
-	must(t, err, moved.Check())
+	carried, err := m.Follow(next)
+	must(t, err)
+	moved := carried.Kept
+	must(t, moved.Check())
 	// Only the file's own path differs. The mutual link's two ends are put
 	// in order again, so the comparison sorts nothing: it renames back.
 	back, err := moved.Follow(func(path string) (string, bool) {
@@ -214,8 +216,8 @@ func TestFactsFollowARenamedFile(t *testing.T) {
 		return path, true
 	})
 	must(t, err)
-	if encode(t, back) != encode(t, m) {
-		t.Errorf("a rename there and back changed the facts:\n%s\n%s", encode(t, m), encode(t, back))
+	if encode(t, back.Kept) != encode(t, m) {
+		t.Errorf("a rename there and back changed the facts:\n%s\n%s", encode(t, m), encode(t, back.Kept))
 	}
 	if text := encode(t, moved); strings.Contains(text, "store.go") {
 		t.Errorf("a fact kept the old path:\n%s", text)
@@ -223,14 +225,22 @@ func TestFactsFollowARenamedFile(t *testing.T) {
 	if _, held := moved.Part(SymbolIn("data/db.go", "Open")); !held {
 		t.Error("a symbol did not follow its file")
 	}
+	if now, held := carried.Now(File("store/store.go")); !held || now != File("data/db.go") {
+		t.Errorf("the renamed file is now %v, %v", now, held)
+	}
+	if len(carried.Lost.Parts())+len(carried.Lost.Links()) != 0 {
+		t.Errorf("a rename lost facts:\n%s", encode(t, carried.Lost))
+	}
 }
 
 func TestAFileThatIsGoneTakesItsFacts(t *testing.T) {
 	m := whole(t, false)
 	must(t, m.AddPart(Part{Symbol("store.Close"), File("store/store.go")}),
 		m.AddMeasure(Measure{Symbol("store.Close"), "lines", 3, "syntax"}))
-	left, err := m.Follow(func(path string) (string, bool) { return path, path != "store/store.go" })
-	must(t, err, left.Check())
+	carried, err := m.Follow(func(path string) (string, bool) { return path, path != "store/store.go" })
+	must(t, err)
+	left := carried.Kept
+	must(t, left.Check())
 	if len(left.Findings())+len(left.Coverage()) != 0 || len(left.Links()) != 2 || len(left.Measures()) != 1 {
 		t.Errorf("facts of a file that is gone are left:\n%s", encode(t, left))
 	}
@@ -239,6 +249,23 @@ func TestAFileThatIsGoneTakesItsFacts(t *testing.T) {
 	}
 	if len(left.Owners()) != 2 {
 		t.Error("the unit lost its owners")
+	}
+	// Each fact is on one side or the other, under the name it had.
+	lost := carried.Lost
+	for what, n := range map[string][3]int{
+		"parts":    {len(m.Parts()), len(left.Parts()), len(lost.Parts())},
+		"links":    {len(m.Links()), len(left.Links()), len(lost.Links())},
+		"measures": {len(m.Measures()), len(left.Measures()), len(lost.Measures())},
+		"findings": {len(m.Findings()), len(left.Findings()), len(lost.Findings())},
+		"coverage": {len(m.Coverage()), len(left.Coverage()), len(lost.Coverage())},
+		"owners":   {len(m.Owners()), len(left.Owners()), len(lost.Owners())},
+	} {
+		if n[0] != n[1]+n[2] {
+			t.Errorf("of %d %s, %d are left and %d are gone", n[0], what, n[1], n[2])
+		}
+	}
+	if _, held := carried.Now(File("store/store.go")); held {
+		t.Error("the file that is gone still has a name")
 	}
 	if _, err := m.Follow(func(string) (string, bool) { return "one.go", true }); err == nil {
 		t.Error("two files took one name")

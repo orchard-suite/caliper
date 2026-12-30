@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/orchard-suite/caliper/internal/cache"
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -109,16 +110,23 @@ func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*fact
 	if err != nil {
 		return nil, err
 	}
+	// No reader knows of another, so they all read at once. What one says that
+	// another does not is settled as their maps join, in the order given.
+	got, errs := make([]*facts.Map, len(readers)), make([]error, len(readers))
+	var reading sync.WaitGroup
+	for i, r := range readers {
+		reading.Go(func() { got[i], errs[i] = c.ask(ctx, r, commit) })
+	}
 	m, err := c.files(ctx, commit)
+	reading.Wait()
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range readers {
-		got, err := c.ask(ctx, r, commit)
-		if err != nil {
-			return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
+	for i, r := range readers {
+		if errs[i] != nil {
+			return nil, fmt.Errorf("the %s reader: %w", r.Name, errs[i])
 		}
-		if err := m.Merge(got); err != nil {
+		if err := m.Merge(got[i]); err != nil {
 			return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
 		}
 	}
@@ -135,7 +143,11 @@ func (c *Checkout) ask(ctx context.Context, r Reader, commit string) (*facts.Map
 		if err != nil {
 			return nil, err
 		}
-		return c.Carry(ctx, m, c.head, commit)
+		carried, err := c.Carry(ctx, m, c.head, commit)
+		if err != nil {
+			return nil, err
+		}
+		return carried.Kept, nil
 	}
 	key := []string{"reader", r.Name, strconv.Itoa(r.Version), commit}
 	if r.Given != nil {
@@ -168,9 +180,9 @@ func (c *Checkout) files(ctx context.Context, commit string) (*facts.Map, error)
 }
 
 // Carry answers a map of one commit under the names its files have at
-// another, so its facts compare by name with the facts found there. A file
-// that is gone takes its facts with it.
-func (c *Checkout) Carry(ctx context.Context, m *facts.Map, from, to string) (*facts.Map, error) {
+// another, so its facts compare by name with the facts found there. What went
+// with a file that is gone is kept apart.
+func (c *Checkout) Carry(ctx context.Context, m *facts.Map, from, to string) (*facts.Carried, error) {
 	from, err := c.repo.Commit(ctx, from)
 	if err != nil {
 		return nil, err

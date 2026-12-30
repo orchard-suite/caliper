@@ -83,6 +83,15 @@ features:
   status: released
   since: 0.0.10
   doc: caliper/domains-and-features#typescript
+- id: shape
+  title: Shape
+  domain: structure
+  status: released
+  since: 0.0.12
+  doc: caliper/domains-and-features#shape
+  surfaces:
+    commands: [caliper shape]
+    tools: [caliper_shape]
 - id: hot
   title: Hot spots
   domain: history
@@ -92,14 +101,14 @@ features:
   surfaces:
     commands: [caliper hot]
     tools: [caliper_hot]
+# One line of what caliper shape answers. The command is under the feature
+# shape.
 - id: change-locality
   title: Change spread
   domain: history
   status: released
   since: 0.0.6
   doc: caliper/domains-and-features#change-locality
-  surfaces:
-    commands: [caliper shape]
 # What caliper ties answers when no part is named, and one section of what it
 # answers for a part. The command is under the feature ties.
 - id: change-coupling

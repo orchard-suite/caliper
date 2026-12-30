@@ -95,14 +95,57 @@ const rootsVar = "CALIPER_ROOTS"
 
 // read answers the map of what was asked for: its code, in every language
 // Caliper reads, and the facts of the readers named.
-func (t *target) read(readers ...read.Reader) (_ *facts.Map, err error) {
+func (t *target) read(readers ...read.Reader) (m *facts.Map, err error) {
+	err = t.open(func(c *read.Checkout) error {
+		m, err = t.mapOf(c, t.commit, readers)
+		return err
+	})
+	return m, err
+}
+
+// before is another commit, to compare what was read with.
+type before struct {
+	commit  string
+	m       *facts.Map
+	carried *facts.Carried // m, under the names of what was read
+}
+
+// compare reads what was asked for, as read does, and the commit a revision
+// names beside it.
+func (t *target) compare(rev string, readers ...read.Reader) (was *before, m *facts.Map, err error) {
+	err = t.open(func(c *read.Checkout) error {
+		commit, err := c.Commit(t.call.ctx, rev)
+		if err != nil {
+			return err
+		}
+		was = &before{commit: commit}
+		// The two share nothing but the cache, so they are read at once.
+		then := make(chan error, 1)
+		go func() {
+			var err error
+			was.m, err = t.mapOf(c, commit, readers)
+			then <- err
+		}()
+		m, err = t.mapOf(c, t.commit, readers)
+		if err := errors.Join(<-then, err); err != nil {
+			return err
+		}
+		was.carried, err = c.Carry(t.call.ctx, was.m, commit, t.commit)
+		return err
+	})
+	return was, m, err
+}
+
+// open finds what was asked for and hands over the checkout to read it from,
+// which holds the edits of a working tree only until use returns.
+func (t *target) open(use func(c *read.Checkout) error) (err error) {
 	ctx := t.call.ctx
 	c, err := read.Open(ctx, t.repo)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if t.shallow, err = c.Shallow(); err != nil {
-		return nil, err
+		return err
 	}
 	if t.at != "" {
 		t.commit, err = c.Commit(ctx, t.at)
@@ -114,9 +157,14 @@ func (t *target) read(readers ...read.Reader) (_ *facts.Map, err error) {
 		}
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
-	m, err := c.At(ctx, t.commit, append(readers, read.Code...)...)
+	return use(c)
+}
+
+// mapOf reads one commit.
+func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (*facts.Map, error) {
+	m, err := c.At(t.call.ctx, commit, slices.Concat(readers, read.Code)...)
 	if err != nil {
 		return nil, err
 	}
