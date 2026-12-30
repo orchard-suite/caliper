@@ -9,7 +9,7 @@ import (
 
 // History reads who changed what, when, and what was renamed, from git
 // alone, for a repository in any language.
-var History = Reader{Name: "history", Version: 1, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
+var History = Reader{Name: "history", Version: 1, Past: true, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
 	commits, err := repo.History(ctx, commit)
 	if err != nil {
 		return nil, err

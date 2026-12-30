@@ -43,6 +43,15 @@ features:
   status: released
   since: 0.0.3
   doc: caliper/domains-and-features#map
+- id: ties
+  title: Ties
+  domain: structure
+  status: released
+  since: 0.0.11
+  doc: caliper/domains-and-features#ties
+  surfaces:
+    commands: [caliper ties, caliper mcp]
+    tools: [caliper_ties]
 # Plumbing: it fills the map from git, and it has no door of its own.
 - id: git-history
   title: History reader
@@ -82,6 +91,7 @@ features:
   doc: caliper/domains-and-features#hot
   surfaces:
     commands: [caliper hot]
+    tools: [caliper_hot]
 - id: change-locality
   title: Change spread
   domain: history
@@ -90,14 +100,14 @@ features:
   doc: caliper/domains-and-features#change-locality
   surfaces:
     commands: [caliper shape]
+# What caliper ties answers when no part is named, and one section of what it
+# answers for a part. The command is under the feature ties.
 - id: change-coupling
   title: Files that change together
   domain: history
   status: released
   since: 0.0.7
   doc: caliper/domains-and-features#change-coupling
-  surfaces:
-    commands: [caliper ties]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

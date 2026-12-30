@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"strconv"
 
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -10,21 +9,21 @@ import (
 	"github.com/orchard-suite/caliper/internal/read"
 )
 
-func runHot(args []string, stdout, stderr io.Writer) int {
-	t, fs := newTarget("hot", stderr)
+func runHot(c *call) int {
+	t, fs := newTarget(c)
 	from := fs.Int("from", 1, "the `rank` to start at")
-	if code, ok := t.parse(fs, args, 0); !ok {
+	if code, ok := t.parse(); !ok {
 		return code
 	}
 	m, err := t.read(read.History, read.Size)
 	if err != nil {
-		return fail(stderr, t.verb, err)
+		return t.fail(err)
 	}
 	hot := history.Hottest(m)
 	if *from < 1 || *from > max(1, len(hot)) {
-		return refuse(stderr, t.verb, fmt.Errorf("--from %d is no rank of the %d modules", *from, len(hot)))
+		return t.refuse(fmt.Errorf("--from %d is no rank of the %d modules", *from, len(hot)))
 	}
-	head := fmt.Sprintf("%d modules at %.12s, hottest first. Heat is changes times lines.\n", len(hot), t.commit)
+	head := fmt.Sprintf("%d modules at %s, hottest first. Heat is changes times lines.\n", len(hot), t.name())
 	if t.shallow {
 		head += "This clone's history is cut off, so older changes are not counted.\n"
 	}
@@ -34,8 +33,8 @@ func runHot(args []string, stdout, stderr io.Writer) int {
 			strconv.Itoa(h.Lines), short(moduleLabel(h.Module))})
 	}
 	rows := align(table)
-	fmt.Fprint(stdout, page(head+rows[0]+"\n", rows[1:], *from, func(next int) string {
-		return t.again(fmt.Sprintf("--from %d", next))
+	fmt.Fprint(c.stdout, page(head+rows[0]+"\n", rows[1:], *from, func(next int) string {
+		return t.again("from", strconv.Itoa(next))
 	}))
 	return exitOK
 }

@@ -1,67 +1,119 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/read"
 )
 
-// target is the commit a command reads, and the flags every command that
-// reads one shares.
+// target is what a command reads: a repository's working tree, or one of its
+// commits. It holds the flags every command that reads one shares.
 type target struct {
-	verb     string
+	call     *call
+	flags    *flag.FlagSet
 	at, repo string
-	commit   string // the full id of at, once read
+	takes    string // what the command's one word is, and empty when it takes none
+	about    string // what to say of that word
+	word     string // the word it was given
+	commit   string // the full id of what was read, once read
+	edited   bool   // it is a working tree with edits, once read
 	shallow  bool   // the clone lacks older history, once read
 }
 
 // newTarget answers a command's flags with the shared ones on them.
-func newTarget(verb string, stderr io.Writer) (*target, *flag.FlagSet) {
-	t := &target{verb: verb}
-	fs := flag.NewFlagSet("caliper "+verb, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.StringVar(&t.at, "at", "HEAD", "the `commit` to read")
-	fs.StringVar(&t.repo, "repo", ".", "a `directory` in the repository to read")
-	return t, fs
+func newTarget(c *call) (*target, *flag.FlagSet) {
+	t := &target{call: c, flags: flag.NewFlagSet("caliper "+c.verb, flag.ContinueOnError)}
+	t.flags.SetOutput(io.Discard) // parse prints what went wrong, once
+	t.flags.StringVar(&t.at, "at", "", "a `commit` to read; left out, the working tree as it stands, edits and all")
+	t.flags.StringVar(&t.repo, "repo", ".", "a `directory` in the repository to read; left out, the one this runs in")
+	return t, t.flags
 }
 
-// parse reads the arguments, at most most of them words that are no flag.
-// Its second answer is false when the command is over, with the exit code.
-func (t *target) parse(fs *flag.FlagSet, args []string, most int) (code int, ok bool) {
-	switch err := fs.Parse(args); {
-	case errors.Is(err, flag.ErrHelp):
+// takesWord says the command takes one word that is no flag.
+func (t *target) takesWord(name, about string) { t.takes, t.about = name, about }
+
+// parse reads the arguments. Flags and the word come in any order. Its
+// second answer is false when the command is over, with the exit code.
+func (t *target) parse() (code int, ok bool) {
+	if t.call.describe != nil {
+		t.call.describe(t)
 		return exitOK, false
-	case err != nil:
-		return exitUsage, false
-	case fs.NArg() > most:
-		return refuse(fs.Output(), t.verb, fmt.Errorf("%q is one word too many", fs.Arg(most))), false
+	}
+	rest, words := t.call.args, []string(nil)
+	if i := slices.Index(rest, "--"); i >= 0 {
+		rest, words = rest[:i], rest[i+1:]
+	}
+	var before []string
+	for {
+		err := t.flags.Parse(rest)
+		if errors.Is(err, flag.ErrHelp) {
+			t.help()
+			return exitOK, false
+		} else if err != nil {
+			return t.refuse(err), false
+		}
+		if t.flags.NArg() == 0 {
+			break
+		}
+		before, rest = append(before, t.flags.Arg(0)), t.flags.Args()[1:]
+	}
+	words = append(before, words...)
+	most := 0
+	if t.takes != "" {
+		most = 1
+	}
+	if len(words) > most {
+		return t.refuse(fmt.Errorf("%q is one word too many", words[most])), false
+	}
+	if len(words) == 1 {
+		t.word = words[0]
 	}
 	return exitOK, true
+}
+
+func (t *target) help() {
+	out := t.call.stderr
+	if t.takes == "" {
+		fmt.Fprintf(out, "Usage: caliper %s [flags]\n\n", t.call.verb)
+	} else {
+		fmt.Fprintf(out, "Usage: caliper %s [flags] [%s]\n\nThe %s is %s.\n\n", t.call.verb, t.takes, t.takes, t.about)
+	}
+	t.flags.SetOutput(out)
+	t.flags.PrintDefaults()
 }
 
 // rootsVar names the variable that says which file holds the company's list
 // of its Terraform roots, in the order it runs them.
 const rootsVar = "CALIPER_ROOTS"
 
-// read answers the map of the commit asked for: its code, in every language
+// read answers the map of what was asked for: its code, in every language
 // Caliper reads, and the facts of the readers named.
-func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
-	ctx := context.Background()
+func (t *target) read(readers ...read.Reader) (_ *facts.Map, err error) {
+	ctx := t.call.ctx
 	c, err := read.Open(ctx, t.repo)
 	if err != nil {
 		return nil, err
 	}
-	if t.commit, err = c.Commit(ctx, t.at); err != nil {
+	if t.shallow, err = c.Shallow(); err != nil {
 		return nil, err
 	}
-	if t.shallow, err = c.Shallow(); err != nil {
+	if t.at != "" {
+		t.commit, err = c.Commit(ctx, t.at)
+	} else {
+		var now *read.Working
+		if now, err = c.Working(ctx); err == nil {
+			defer func() { err = errors.Join(err, now.Close()) }()
+			c, t.commit, t.edited = now.Checkout, now.Commit, now.Edited
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	m, err := c.At(ctx, t.commit, append(readers, read.Code...)...)
@@ -74,15 +126,41 @@ func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
 	return m, nil
 }
 
-// again is the call that reads the same commit once more, with more words
-// after it. It names the commit by its id, so the next page is of the same
-// answer after someone commits.
-func (t *target) again(more string) string {
-	call := "caliper " + t.verb + " --at " + t.commit
-	if t.repo != "." {
-		call += " --repo " + quote(t.repo)
+// name says what was read, in a few words. A working tree with edits goes by
+// the commit that would hold them, so two answers of the same edits show it.
+func (t *target) name() string {
+	if t.edited {
+		return fmt.Sprintf("%.12s (the working tree, with edits not committed)", t.commit)
 	}
-	return call + " " + more
+	return fmt.Sprintf("%.12s", t.commit)
+}
+
+// again is this same call with some flags set anew, each a name and then its
+// value. It names the commit by its id, so the next page is of the same
+// answer after someone commits. Edits have no name to ask by, so a call on
+// them reads them as they then are.
+func (t *target) again(set ...string) string {
+	args := []string{}
+	if t.at != "" || !t.edited {
+		args = append(args, "at", t.commit)
+	}
+	t.flags.Visit(func(f *flag.Flag) {
+		if f.Name != "at" && !slices.Contains(set, f.Name) {
+			args = append(args, f.Name, f.Value.String())
+		}
+	})
+	args = append(args, set...)
+	if t.call.agent {
+		return t.toolCall(args)
+	}
+	line := "caliper " + t.call.verb
+	for i := 0; i < len(args); i += 2 {
+		line += " --" + args[i] + " " + quote(args[i+1])
+	}
+	if t.word != "" {
+		line += " -- " + quote(t.word)
+	}
+	return line
 }
 
 // quote writes one word for a shell.
@@ -96,12 +174,16 @@ func quote(word string) string {
 	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }
 
-func fail(stderr io.Writer, verb string, err error) int {
-	fmt.Fprintf(stderr, "caliper %s: %v\n", verb, err)
+func (t *target) fail(err error) int {
+	fmt.Fprintf(t.call.stderr, "caliper %s: %v\n", t.call.verb, err)
 	return exitFailed
 }
 
-func refuse(stderr io.Writer, verb string, err error) int {
-	fmt.Fprintf(stderr, "caliper %s: %v; run caliper %s --help\n", verb, err, verb)
+func (t *target) refuse(err error) int {
+	hint := "; run caliper " + t.call.verb + " --help"
+	if t.call.agent {
+		hint = ""
+	}
+	fmt.Fprintf(t.call.stderr, "caliper %s: %v%s\n", t.call.verb, err, hint)
 	return exitUsage
 }

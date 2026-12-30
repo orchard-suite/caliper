@@ -15,7 +15,8 @@ sign-in.
 | --- | --- |
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper shape` | Says how many modules a typical change touches |
-| `caliper ties` | Lists the pairs of files that often change together with no link between them |
+| `caliper ties` | Says what a part ties together, and what a change to it can reach |
+| `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
 
@@ -32,25 +33,48 @@ modules sit in the wrong place. It is the geometric mean over the newest 200
 changes, so one commit that touched everything hardly moves it, and no commit
 is left out as too big.
 
-`caliper ties` counts the pairs of files that often change together, and
-lists the ones no link in the code explains, most often first.
-`caliper ties <file>` lists what changes with one file, named by its path
-from the repository's root. Two files often change together when at least 5
-commits touched both, and those are at least half of the commits that
-touched either. A commit of more than 50 files pairs nothing, and neither
-does a rename. A pair is left out when a link joins the two files or the
-packages they are in, or when they are in one package. In TypeScript, where
-a package may be the whole system and each file names the files it uses, only
-a link between the two explains them. Links come from the readers of each
-language. Until one reads yours, every pair is listed, and the answer says
-so. The count means the same at every commit, so `--at` compares a
-repository with its own past.
+`caliper ties <part>` is the question to ask before a change. A part is a
+file or a directory, named by its path from the repository's root, or a
+package, named as its language names it. The answer has four sections:
 
-A command that reads the map takes `--at <commit>`, any commit in place of
-the checkout's own, and `--repo <directory>`, a repository in place of the
-one you are in. It reads what is committed, never an edit that is not. An
-answer is at most 4,000 bytes. When more is left, its last line is the call
-that reads on, of the same commit.
+- `used-by`: the parts that use it, with how many of their files do, and
+  how many of those are tests.
+- `uses`: the parts it uses, the repository's own first.
+- `changes`: the files outside it that often change with it, the ones no
+  link explains first.
+- `reach`: every part a change to it can reach, by how many links away it
+  is, with the test files behind each. A test passes nothing on, so a
+  package that only tests with the part does not pull in what uses that
+  package.
+
+Each section gets a share of the answer. `--show <section>` gives one all of
+it. Where a language's links lead to whole packages, as Go's do, one file is
+answered for by its package, and the answer says so. It says what a change
+can reach, never what it will: a link is followed whatever the change was.
+Where no reader knows the code, only `changes` is answered.
+
+`caliper ties` with no part lists the pairs of files in the whole repository
+that often change together with no link between them, most often first. Two
+files often change together when at least 5 commits touched both, and those
+are at least half of the commits that touched either. A commit of more than
+50 files pairs nothing, and neither does a rename. A pair is left out when a
+link joins the two files or the packages they are in, or when they are in
+one package. Links come from the readers of each language. Until one reads
+yours, every pair is listed, and the answer says so. The count means the
+same at every commit, so `--at` compares a repository with its own past.
+
+`caliper mcp` is what an agent's runtime starts to get the tools
+`caliper_ties` and `caliper_hot`. Each one is the command of its name, with
+the same arguments and the same answer. A server is started in one checkout;
+an agent in another passes its path as `repo`.
+
+A command that reads the map reads the working tree as a commit would take
+it: every edit, and each new file git does not ignore. It touches neither
+the tree nor the index. An edit is no change until it is committed, so
+history is counted up to HEAD. `--at <commit>` reads any commit in its
+place, and `--repo <directory>` a repository in place of the one you are in.
+An answer is at most 4,000 bytes. When more is left, its last line is the call
+that reads on, of the same commit, or of the edits as they then are.
 
 The map holds a repository's parts at four sizes (the repository, its
 units, files, and symbols), the links between them, and what was measured,
