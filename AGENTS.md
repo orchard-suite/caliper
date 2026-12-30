@@ -12,6 +12,8 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/cli` | The commands, the server of agent tools over them, and the test that holds them to `orrery.yaml` |
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
 | `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, and what a change to it reaches |
+| `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
+| `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, and the same for two layouts |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
 | `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
 | `internal/terraform` | What Terraform code, an `infra.yaml`, and a company's list of roots say, from their text alone |
@@ -61,6 +63,12 @@ meets first:
 - Which module a file is in is answered in one place, `history.Modules`. A
   unit that holds many directories, such as an npm package, is a wide one
   (`facts.ID.Wide`) and no module.
+- Two trees are compared in one place, `internal/delta`. Carry the older map
+  first: `Kept` compares by name, and `Lost` holds what went with files that
+  are gone.
+- The links that point up in the layers are the links to cut, worked out
+  once in `Graph.Layers`. A cycle over `exactParts` gets a good cut that is
+  not proven, so say so wherever it shows.
 - What "often change together" means, and which link explains a pair, is
   in `internal/history/together.go`. A change to either breaks the count's
   comparison with its own past, so it is a decision, never a tune.

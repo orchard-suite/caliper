@@ -142,12 +142,11 @@ func twoReaders(name, a, b string) error {
 
 // Parts are every part, by name. The other lists are in that order too.
 func (m *Map) Parts() []Part {
-	out := make([]Part, 0, len(m.parts))
+	named := make(map[string]Part, len(m.parts))
 	for id, in := range m.parts {
-		out = append(out, Part{ID: id, In: in})
+		named[id.String()] = Part{ID: id, In: in}
 	}
-	slices.SortFunc(out, func(a, b Part) int { return cmp.Compare(a.Name(), b.Name()) })
-	return out
+	return byName(named)
 }
 
 // Part answers one part, and false when the map does not hold it.
@@ -248,12 +247,36 @@ func (m *Map) Check() error {
 	return errors.Join(errs...)
 }
 
+// Carried is a map under the names its files have at another commit, so
+// its facts compare by name with the facts found there.
+type Carried struct {
+	// Kept holds the facts that are still about something.
+	Kept *Map
+	// Lost holds the facts that went with files that are gone, under the
+	// names they had.
+	Lost *Map
+	// Moved holds each part whose name changed, by its name before.
+	Moved map[ID]ID
+}
+
+// Now answers the name a part of the first map has now, and false when it
+// went with a file that is gone.
+func (c *Carried) Now(id ID) (ID, bool) {
+	if _, lost := c.Lost.parts[id]; lost {
+		return id, false
+	}
+	if now, moved := c.Moved[id]; moved {
+		return now, true
+	}
+	return id, true
+}
+
 // Follow answers this map under the names its files have at another commit.
 // next gives a file's path there, and false when the file is gone; a file
 // that is gone takes its facts, its symbols, and its links with it, and a
 // change goes when every file it touched has.
-func (m *Map) Follow(next func(path string) (string, bool)) (*Map, error) {
-	out := New()
+func (m *Map) Follow(next func(path string) (string, bool)) (*Carried, error) {
+	out := &Carried{Kept: New(), Lost: New(), Moved: map[ID]ID{}}
 	from := map[ID]ID{}
 	d := m.document()
 	// A symbol is gone with the file it is in, whatever names it.
@@ -266,67 +289,62 @@ func (m *Map) Follow(next func(path string) (string, bool)) (*Map, error) {
 		}
 		return false
 	}
+	// move renames every part a fact names, or none of them when one is gone.
 	move := func(ids ...*ID) bool {
 		for _, id := range ids {
-			if id.IsZero() {
-				continue
-			}
 			if gone(*id) {
 				return false
 			}
-			*id, _ = id.follow(next)
+		}
+		for _, id := range ids {
+			if !id.IsZero() {
+				*id, _ = id.follow(next)
+			}
 		}
 		return true
 	}
-	kept := document{Format: d.Format}
+	kept, lost := document{Format: d.Format}, document{Format: d.Format}
 	for _, p := range d.Parts {
 		was := p.ID
 		if !move(&p.ID, &p.In) {
+			lost.Parts = append(lost.Parts, p)
 			continue
 		}
 		if other, taken := from[p.ID]; taken {
 			return nil, fmt.Errorf("facts: %s and %s would both be named %s", other, was, p.ID)
 		}
 		from[p.ID] = was
+		if was != p.ID {
+			out.Moved[was] = p.ID
+		}
 		kept.Parts = append(kept.Parts, p)
 	}
-	for _, f := range d.Links {
-		if move(&f.From, &f.To) {
-			kept.Links = append(kept.Links, f)
+	kept.Links, lost.Links = split(d.Links, func(f *Link) bool { return move(&f.From, &f.To) })
+	kept.Measures, lost.Measures = split(d.Measures, func(f *Measure) bool { return move(&f.Part) })
+	kept.Findings, lost.Findings = split(d.Findings, func(f *Finding) bool { return move(&f.Part) })
+	kept.Coverage, lost.Coverage = split(d.Coverage, func(f *Coverage) bool { return move(&f.Part) })
+	kept.Owners, lost.Owners = split(d.Owners, func(f *Owner) bool { return move(&f.Part) })
+	kept.Changes, lost.Changes = split(d.Changes, func(f *Change) bool {
+		files, _ := split(f.Files, func(t *Touch) bool { return move(&t.File) })
+		if len(files) > 0 {
+			f.Files = files
+		}
+		return len(files) > 0
+	})
+	return out, errors.Join(out.Kept.addAll(kept), out.Lost.addAll(lost))
+}
+
+// split moves each fact, and answers the ones that moved and the ones that
+// could not, which are left as they were.
+func split[F any](list []F, move func(*F) bool) (kept, lost []F) {
+	for _, f := range list {
+		if move(&f) {
+			kept = append(kept, f)
+		} else {
+			lost = append(lost, f)
 		}
 	}
-	for _, f := range d.Measures {
-		if move(&f.Part) {
-			kept.Measures = append(kept.Measures, f)
-		}
-	}
-	for _, f := range d.Findings {
-		if move(&f.Part) {
-			kept.Findings = append(kept.Findings, f)
-		}
-	}
-	for _, f := range d.Coverage {
-		if move(&f.Part) {
-			kept.Coverage = append(kept.Coverage, f)
-		}
-	}
-	for _, f := range d.Owners {
-		if move(&f.Part) {
-			kept.Owners = append(kept.Owners, f)
-		}
-	}
-	for _, f := range d.Changes {
-		var files []Touch
-		for _, t := range f.Files {
-			if move(&t.File) {
-				files = append(files, t)
-			}
-		}
-		if f.Files = files; len(files) > 0 {
-			kept.Changes = append(kept.Changes, f)
-		}
-	}
-	return out, out.addAll(kept)
+	return kept, lost
 }
 
 // Format is the shape Encode writes. It goes up when that shape, or what a

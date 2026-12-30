@@ -196,6 +196,9 @@ func (id *ID) UnmarshalText(text []byte) error {
 // UTF-8, and each character of also as %XX. Git allows any byte in a path
 // but NUL and slash, and two paths must never share a name.
 func escape(s, also string) string {
+	if plain(s, also) {
+		return s
+	}
 	var b strings.Builder
 	for i := 0; i < len(s); {
 		r, n := utf8.DecodeRuneInString(s[i:])
@@ -208,6 +211,16 @@ func escape(s, also string) string {
 		i += n
 	}
 	return b.String()
+}
+
+// plain says escape would leave a text as it is, as it does nearly every one.
+func plain(s, also string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c == '%' || c < ' ' || c >= 0x7f || strings.IndexByte(also, c) >= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // unescape reads what escape wrote. Text escape never writes is kept as it

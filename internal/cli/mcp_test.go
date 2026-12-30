@@ -70,7 +70,7 @@ func TestToolsCarryTheProgramsNameAndStayInBudget(t *testing.T) {
 			t.Errorf("the tool %s does not carry the program's name, or does not say it only reads", tool.Name)
 		}
 	}
-	for _, want := range []string{"caliper_ties", "caliper_hot"} {
+	for _, want := range []string{"caliper_ties", "caliper_hot", "caliper_shape"} {
 		if !strings.Contains(strings.Join(names, " "), want) {
 			t.Errorf("no tool is named %s: %v", want, names)
 		}
@@ -123,7 +123,7 @@ func TestAToolAnswersAsItsCommandDoes(t *testing.T) {
 	t.Parallel()
 	r := layered(t, 2)
 	s := agent(t)
-	for tool, args := range map[string][]string{"caliper_hot": {"hot"}, "caliper_ties": {"ties"}} {
+	for tool, args := range map[string][]string{"caliper_hot": {"hot"}, "caliper_shape": {"shape"}, "caliper_ties": {"ties"}} {
 		_, want, _ := run(append(args, "--repo", r.Dir)...)
 		if got, ok := callTool(t, s, tool, map[string]any{"repo": r.Dir}); !ok || got != want || got == "" {
 			t.Errorf("%s says\n%s\nand its command\n%s", tool, got, want)

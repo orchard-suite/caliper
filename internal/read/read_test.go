@@ -98,7 +98,7 @@ func carry(t *testing.T, c *Checkout, m *facts.Map, from, to string) *facts.Map 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return got
+	return got.Kept
 }
 
 func text(t *testing.T, m *facts.Map) string {

@@ -14,7 +14,7 @@ sign-in.
 | Command | What it does |
 | --- | --- |
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
-| `caliper shape` | Says how many modules a typical change touches |
+| `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
@@ -27,11 +27,27 @@ Where no reader knows the language, it is a directory and the files right in
 it. So it is in TypeScript too, where one package may be the whole system.
 Every commit counts, and counts once for each module it touched.
 
-`caliper shape` answers one number, the change spread: how many modules a
-typical change touches. When it is high, or it grows, the lines between the
-modules sit in the wrong place. It is the geometric mean over the newest 200
-changes, so one commit that touched everything hardly moves it, and no commit
-is left out as too big.
+`caliper shape` shows what a repository looks like: its units from the top
+layer down, how many units use each and how many it uses, and any cycle. A
+unit is a package a reader named, or a directory where none did. A part sits
+one layer above the highest part it uses. Only a link inside a cycle ever
+points up, and the layers are ordered so that the fewest links do. Those
+links are the cheapest cut that ends the cycle, and the answer lists them.
+For a cycle of up to 16 parts no cut is cheaper. A bigger one gets a good
+cut, and the answer says it is not proven. A test may use what uses the part
+it tests, so links from test files are left out. `--level` picks the size of
+part: `repository` for the totals alone, `unit`, or `file`.
+
+`caliper shape --since <commit>` compares that commit with the one read, and
+names what is new, gone, changed, or moved: cycles, units, and which unit
+uses which. `--level file` names every fact on the map. A renamed file is
+moved, and keeps its facts.
+
+It also says the change spread: how many modules a typical change touches.
+When it is high, or it grows, the lines between the modules sit in the wrong
+place. It is the geometric mean over the newest 200 changes, so one commit
+that touched everything hardly moves it, and no commit is left out as too
+big.
 
 `caliper ties <part>` is the question to ask before a change. A part is a
 file or a directory, named by its path from the repository's root, or a

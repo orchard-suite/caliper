@@ -59,7 +59,10 @@ func commands() []command {
 		{name: "hot", summary: "rank the modules that are big and change often", run: runHot,
 			tool: "Rank a repository's modules by heat, which is how many commits touched one times the lines it holds now. " +
 				"Ask it where work piles up, and what to look at first."},
-		{name: "shape", summary: "say how many modules a typical change touches", run: runShape},
+		{name: "shape", summary: "show the layout, or every fact that changed since a commit", run: runShape,
+			tool: "Show a repository's layout: its units in layers, how much each is used, its cycles, and the cheapest links to cut. " +
+				"With since, name what is new, gone, or changed since that commit instead. " +
+				"Ask it to learn a repository, and after a change to see what the change did to the structure."},
 		{name: "ties", summary: "say what a part ties together, and what a change to it can reach", run: runTies,
 			tool: "Say what a file, package, or directory ties together: what uses it, what it uses, which files change with it, " +
 				"and what a change to it can reach, with the tests behind that. Ask it before you change code. " +
