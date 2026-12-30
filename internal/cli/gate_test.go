@@ -24,6 +24,34 @@ func gate(t *testing.T, r *gittest.Repo, code int, args ...string) (out string, 
 	if got != code || len(out) > answerLimit {
 		t.Fatalf("caliper gate %v = %d, want %d, %d bytes\n%s%s", args, got, code, len(out), out, stderr)
 	}
+	for _, f := range findings(t, file) {
+		found = append(found, f.String())
+	}
+	slices.Sort(found)
+	return out, found
+}
+
+// finding is one result in a SARIF file.
+type finding struct {
+	RuleID        string
+	RuleIndex     int
+	Level         string
+	BaselineState string
+	Prints        map[string]string `json:"partialFingerprints"`
+	Locations     []struct {
+		PhysicalLocation struct{ ArtifactLocation struct{ URI string } }
+	}
+}
+
+// String is its level, what became of it, its law, and its file.
+func (f finding) String() string {
+	return strings.Join([]string{f.Level, f.BaselineState, f.RuleID, f.Locations[0].PhysicalLocation.ArtifactLocation.URI}, " ")
+}
+
+func (f finding) print() string { return strings.Join(slices.Collect(maps.Values(f.Prints)), "") }
+
+func findings(t *testing.T, file string) []finding {
+	t.Helper()
 	text, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -34,16 +62,7 @@ func gate(t *testing.T, r *gittest.Repo, code int, args ...string) (out string, 
 			Tool struct {
 				Driver struct{ Rules []struct{ ID string } }
 			}
-			Results []struct {
-				RuleID        string
-				RuleIndex     int
-				Level         string
-				BaselineState string
-				Prints        map[string]string `json:"partialFingerprints"`
-				Locations     []struct {
-					PhysicalLocation struct{ ArtifactLocation struct{ URI string } }
-				}
-			}
+			Results []finding
 		}
 	}
 	if err := json.Unmarshal(text, &log); err != nil || log.Version != "2.1.0" || len(log.Runs) != 1 {
@@ -54,15 +73,13 @@ func gate(t *testing.T, r *gittest.Repo, code int, args ...string) (out string, 
 		if id := log.Runs[0].Tool.Driver.Rules[f.RuleIndex].ID; id != f.RuleID {
 			t.Errorf("a finding of %s leads to the rule %s", f.RuleID, id)
 		}
-		print := f.BaselineState + strings.Join(slices.Collect(maps.Values(f.Prints)), "")
+		print := f.BaselineState + f.print()
 		if prints[print] || len(f.Prints) != 1 {
 			t.Errorf("two findings share the fingerprint %q", print)
 		}
 		prints[print] = true
-		found = append(found, strings.Join([]string{f.Level, f.BaselineState, f.RuleID, f.Locations[0].PhysicalLocation.ArtifactLocation.URI}, " "))
 	}
-	slices.Sort(found)
-	return out, found
+	return log.Runs[0].Results
 }
 
 func finds(t *testing.T, got []string, want ...string) {

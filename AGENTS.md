@@ -62,6 +62,10 @@ meets first:
   so a kept note counts only when an allowed signer signed it.
 - A change is judged by the laws it met and by its own (`File.Joined`), so an
   edit to a law passes nothing in the change that makes it.
+- The last release and this build must judge the same change alike
+  (`internal/cli/released_test.go`, which builds the release from this
+  repository's history). When a change means to judge another way, list what
+  differs in `onPurpose`, under that release's version.
 - Exit code 3 is the gate's alone. Every other command answers a break and
   exits 0.
 - A name in the map never holds a line number. A renamed file keeps its
