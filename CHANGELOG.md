@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.10](https://github.com/orchard-suite/caliper/compare/v0.0.9...v0.0.10) (2026-12-30)
+
+### Features
+
+* **caliper:** map TypeScript packages and imports ([04bf700](https://github.com/orchard-suite/caliper/commit/04bf7000d808d8399c97c1ac7ac749a11bb7ed41))
+
 ## [0.0.9](https://github.com/orchard-suite/caliper/compare/v0.0.8...v0.0.9) (2026-12-30)
 
 ### Features
