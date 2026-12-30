@@ -70,7 +70,7 @@ func TestToolsCarryTheProgramsNameAndStayInBudget(t *testing.T) {
 			t.Errorf("the tool %s does not carry the program's name, or does not say it only reads", tool.Name)
 		}
 	}
-	for _, want := range []string{"caliper_ties", "caliper_hot", "caliper_shape"} {
+	for _, want := range []string{"caliper_ties", "caliper_hot", "caliper_shape", "caliper_check"} {
 		if !strings.Contains(strings.Join(names, " "), want) {
 			t.Errorf("no tool is named %s: %v", want, names)
 		}

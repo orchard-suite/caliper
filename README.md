@@ -41,6 +41,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
+| `caliper check` | Says what an import would break, before anyone writes it |
 | `caliper laws` | Shows a repository's own structure laws, and what breaks each |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
@@ -107,13 +108,31 @@ one package. Links come from the readers of each language. Until one reads
 yours, every pair is listed, and the answer says so. The count means the
 same at every commit, so `--at` compares a repository with its own past.
 
+`caliper check <part> --uses <name>` tries an import on paper, before anyone
+writes it. It names each law the import would break, with the law's fix, and
+each cycle it would make or grow.
+
+```sh
+caliper check web/cart.go --uses github.com/lib/pq
+caliper check web/cart.go --uses ./internal/service --instead-of ./internal/store
+```
+
+- The part is a file, a package, or a directory. A package or a directory
+  stands for each of its files. A file nobody has written yet goes where its
+  path would put it.
+- `--uses` takes a name as the code would import it, or a part of the
+  repository. The answer's first line says what the name led to.
+- `--instead-of` moves an import: the part stops using one thing and uses
+  another. The answer then says which breaks and cycles would end, too.
+- It writes nothing and gates nothing: a law it would break is an answer.
+
 `caliper laws` shows the laws a repository wrote for itself, and how its code
 stands against each, with the first breaks of every law. `caliper laws <law>`
 lists all of one. See [Write a law](#write-a-law). It gates nothing: a
 broken law is an answer, and only a law file it refuses is a failure.
 
 `caliper mcp` is what an agent's runtime starts to get the tools
-`caliper_ties` and `caliper_hot`. Each one is the command of its name, with
+`caliper_ties`, `caliper_check`, `caliper_shape`, and `caliper_hot`. Each one is the command of its name, with
 the same arguments and the same answer. A server is started in one checkout;
 an agent in another passes its path as `repo`.
 
@@ -304,6 +323,10 @@ source, and says all that is wrong. A name that leads to no code is noted
 under its law. When it is a path, the law reads `not judged in full`, since a
 folder that moved would else leave a law that guards nothing. A package
 nobody uses is no fault: a law may keep out what never came in.
+
+Caliper also breaks each law on paper, with an import the law should refuse.
+A law that no import could break reads `cannot fail`: it guards nothing. An
+example is a law that lets the whole repository use a package.
 
 A break is one link: this file uses that package. A link a test makes breaks
 no law, since a test may reach what the code it tests may not.

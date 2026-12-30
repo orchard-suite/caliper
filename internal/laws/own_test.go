@@ -1,7 +1,6 @@
 package laws_test
 
 import (
-	"path"
 	"strings"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 )
 
 // own reads Caliper's own laws, and judges its code as it stands.
-func own(t *testing.T, r *gittest.Repo) (*facts.Map, []laws.Result) {
+func own(t *testing.T, r *gittest.Repo) (*facts.Map, *laws.File) {
 	t.Helper()
 	r.Commit("a change")
 	c, err := read.Open(t.Context(), r.Dir)
@@ -31,16 +30,16 @@ func own(t *testing.T, r *gittest.Repo) (*facts.Map, []laws.Result) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m, f.Judge(m)
+	return m, f
 }
 
-// Caliper is guarded by its own laws. Each has an import that would break it,
-// so none is a law that cannot fail.
+// Caliper is guarded by its own laws. Each is broken on paper, so none is a
+// law that cannot fail.
 func TestCaliperKeepsItsOwnLaws(t *testing.T) {
 	r := gittest.New(t)
 	r.Copy("../..")
-	_, results := own(t, r)
-	for _, l := range results {
+	m, f := own(t, r)
+	for _, l := range f.Judge(m) {
 		for _, b := range l.Breaks {
 			t.Errorf("%s uses %s, and that breaks %s.\n%s\nFix: %s\nWhen the law and the work disagree, stop and ask the owner.",
 				b.Link.From.Path(), b.Link.To.Path(), l.Law.Name, l.Law.Says, l.Law.Fix)
@@ -52,30 +51,13 @@ func TestCaliperKeepsItsOwnLaws(t *testing.T) {
 			t.Errorf("%s comes from the %s %q, not from the design", l.Law.Name, l.Law.Origin, l.Law.Source)
 		}
 	}
-
-	if t.Failed() {
-		return // A real break would be taken for the made-up one below.
+	proofs, err := f.Prove(m)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	const code = "github.com/orchard-suite/caliper/internal/"
-	breaks := map[string][2]string{
-		"readers-never-judge":       {"read", code + "graph"},
-		"doors-hold-no-logic":       {"cli", code + "git"},
-		"engines-work-on-the-map":   {"graph", "os"},
-		"languages-read-text-alone": {"terraform", "example.com/a/client"},
-		"only-git-runs-programs":    {"read", "os/exec"},
-	}
-	for _, b := range breaks {
-		r.Write("internal/"+b[0]+"/bad_"+path.Base(b[1])+".go", "package "+b[0]+"\n\nimport _ \""+b[1]+"\"\n")
-	}
-	_, results = own(t, r)
-	if len(results) != len(breaks) {
-		t.Errorf("%d laws, and a break of %d", len(results), len(breaks))
-	}
-	for _, l := range results {
-		b := breaks[l.Law.Name]
-		if len(l.Breaks) != 1 || l.Breaks[0].Link.To.Path() != b[1] {
-			t.Errorf("%s does not notice that %s uses %s: %v", l.Law.Name, b[0], b[1], l.Breaks)
+	for _, p := range proofs {
+		if !p.CanFail() {
+			t.Errorf("%s cannot fail: %d links should break it, and it did not notice %v", p.Law, len(p.Tried), p.Missed)
 		}
 	}
 }
