@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.13](https://github.com/orchard-suite/caliper/compare/v0.0.12...v0.0.13) (2026-12-30)
+
+### Features
+
+* **caliper:** install as one signed plugin ([4216944](https://github.com/orchard-suite/caliper/commit/421694479eee42b886528a8970f6701bac9a7f86))
+
 ## [0.0.12](https://github.com/orchard-suite/caliper/compare/v0.0.11...v0.0.12) (2026-12-30)
 
 ### Features
