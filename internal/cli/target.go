@@ -23,6 +23,7 @@ type target struct {
 	about    string // what to say of that word
 	word     string // the word it was given
 	commit   string // the full id of what was read, once read
+	head     string // the commit a working tree is checked out at, once read
 	edited   bool   // it is a working tree with edits, once read
 	shallow  bool   // the clone lacks older history, once read
 }
@@ -163,7 +164,7 @@ func (t *target) open(use func(c *read.Checkout) error) (err error) {
 		var now *read.Working
 		if now, err = c.Working(ctx); err == nil {
 			defer func() { err = errors.Join(err, now.Close()) }()
-			c, t.commit, t.edited = now.Checkout, now.Commit, now.Edited
+			c, t.commit, t.head, t.edited = now.Checkout, now.Commit, now.Head, now.Edited
 		}
 	}
 	if err != nil {

@@ -43,6 +43,7 @@ type call struct {
 	ctx            context.Context
 	verb           string
 	args           []string
+	stdin          io.Reader
 	stdout, stderr io.Writer
 	// agent says an agent's tool asked, so the answer names calls of tools.
 	agent bool
@@ -75,6 +76,7 @@ func commands() []command {
 		{name: "gate", summary: "stop a change that breaks a law anew, before it lands", run: runGate},
 		{name: "laws", summary: "show the repository's own laws, and what breaks each", run: runLaws},
 		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
+		{name: "hook", summary: "answer an agent's runtime after an edit: which laws it broke, and the fix", run: runHook},
 		{name: "mcp", summary: "serve the agent tools on standard input and output (MCP)", run: runMCP},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},
 		{name: "version", aliases: []string{"-v", "--version"}, summary: "print the version", run: runVersion},
@@ -91,7 +93,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, c := range commands() {
 		if c.answers(args[0]) {
-			return c.run(&call{ctx: ctx, verb: c.name, args: args[1:], stdout: stdout, stderr: stderr})
+			return c.run(&call{ctx: ctx, verb: c.name, args: args[1:], stdin: os.Stdin, stdout: stdout, stderr: stderr})
 		}
 	}
 	fmt.Fprintf(stderr, "caliper: unknown command %q; run caliper help\n", args[0])

@@ -119,7 +119,7 @@ func TestTheGateStopsANewBreakWhateverTheCount(t *testing.T) {
 	r.Write("store/new one.go", goFile("store", "example.com/far"))
 	out, found = gate(t, r, exitStopped)
 	says(t, out, "STOP: it breaks 1 of 3 laws: one-user.\n", "one-user: 1 new break, 0 there already\n",
-		"  fix: Ask the web for it.\n  break: store/new one.go -> example.com/far\n")
+		"  fix: Ask the web for it."+ruling+"\n  break: store/new one.go -> example.com/far\n")
 	finds(t, found, "error new one-user store/new%20one.go", "note absent one-user store/store.go", oldUp)
 
 	// A commit after the one that broke it hides nothing, and nor does a merge.

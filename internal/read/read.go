@@ -31,14 +31,14 @@ type Reader struct {
 	// Given is what the answer follows from besides the commit, such as where
 	// the repository is hosted, and nil when that is nothing. It is part of
 	// what the answer is cached under.
-	Given func(ctx context.Context, repo *git.Repo) (string, error)
+	Given func(ctx context.Context, from *Source) (string, error)
 	// Past says the answer is of the commits before too. What nobody
 	// committed yet is no change, so for a working tree such a reader is asked
 	// about HEAD, and its facts are carried over.
 	Past bool
 	// Read answers the reader's own facts. They may name the repository and
 	// its files without adding them.
-	Read func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error)
+	Read func(ctx context.Context, from *Source, commit string) (*facts.Map, error)
 	// Owns and Draft are for a reader of a language. Owns says a path is a
 	// file of its code, whether or not one is there.
 	Owns func(path string) bool
@@ -46,7 +46,7 @@ type Reader struct {
 	// imports one name, before anyone writes it: the unit the file is in,
 	// whether it is a test, and a link to what the name leads to. There is no
 	// link when the name leads nowhere.
-	Draft func(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error)
+	Draft func(ctx context.Context, from *Source, commit, file, name string) (*facts.Map, error)
 }
 
 // Checkout is a repository to read, with its cache.
@@ -70,6 +70,8 @@ func Open(ctx context.Context, dir string) (*Checkout, error) {
 	}
 	return &Checkout{repo: repo, cache: cache.At(CacheDir(repo))}, nil
 }
+
+func (c *Checkout) source() *Source { return &Source{c.repo, c.cache} }
 
 // CacheDir is where a repository's cache is. Deleting it changes no answer.
 func CacheDir(repo *git.Repo) string { return filepath.Join(repo.CommonDir(), "caliper", "cache") }
@@ -128,6 +130,8 @@ type Working struct {
 	// Commit names it: HEAD when nothing was edited, and a commit only this
 	// Checkout can read when something was.
 	Commit string
+	// Head is the commit it is checked out at.
+	Head string
 	// Edited says it holds something HEAD does not.
 	Edited bool
 	// Close must be called when nothing more is read.
@@ -148,7 +152,7 @@ func (c *Checkout) Working(ctx context.Context) (*Working, error) {
 	if edited {
 		now.head, now.edits = w.Head, w.Commit
 	}
-	return &Working{&now, w.Commit, edited, w.Close}, nil
+	return &Working{&now, w.Commit, w.Head, edited, w.Close}, nil
 }
 
 // Shallow says the clone's history is cut off, so its older changes are not
@@ -195,7 +199,7 @@ func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*fact
 func (c *Checkout) Draft(ctx context.Context, commit, file, name string) (*facts.Map, error) {
 	for _, r := range Code {
 		if r.Owns(file) {
-			m, err := r.Draft(ctx, c.repo, commit, file, name)
+			m, err := r.Draft(ctx, c.source(), commit, file, name)
 			if err != nil {
 				return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
 			}
@@ -220,14 +224,14 @@ func (c *Checkout) ask(ctx context.Context, r Reader, commit string) (*facts.Map
 	}
 	key := []string{"reader", r.Name, strconv.Itoa(r.Version), commit}
 	if r.Given != nil {
-		given, err := r.Given(ctx, c.repo)
+		given, err := r.Given(ctx, c.source())
 		if err != nil {
 			return nil, err
 		}
 		key = append(key, given)
 	}
 	return cached(c, key, facts.Decode, (*facts.Map).Encode,
-		func() (*facts.Map, error) { return r.Read(ctx, c.repo, commit) })
+		func() (*facts.Map, error) { return r.Read(ctx, c.source(), commit) })
 }
 
 // files is the map every reader adds to: the repository and its files.
@@ -271,8 +275,8 @@ func (c *Checkout) Carry(ctx context.Context, m *facts.Map, from, to string) (*f
 // cached answers from the cache, or works the answer out and keeps it. The
 // key must hold everything the answer follows from; where the clone's
 // history is cut off is added to it here. An entry that does not read back
-// is worked out again. What follows from edits is never kept: the next edit
-// would leave it behind.
+// is worked out again. What follows from edits is never kept here: the next
+// edit would leave it behind.
 func cached[T any](c *Checkout, key []string, decode func([]byte) (T, error), encode func(T) ([]byte, error), work func() (T, error)) (T, error) {
 	var none T
 	if c.edits != "" && slices.Contains(key, c.edits) {

@@ -38,10 +38,12 @@ func (w *Working) Close() error {
 // directory of its own, so the repository, its index included, stays as it
 // is. Where there is no working tree, it answers HEAD.
 func (r *Repo) Working(ctx context.Context) (_ *Working, err error) {
-	head, err := r.Commit(ctx, "HEAD")
-	if err != nil {
-		return nil, err
+	out, err := r.git(ctx, nil, "rev-parse", "HEAD^{commit}", "HEAD^{tree}")
+	head, was, found := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if err != nil || !found {
+		return nil, errors.New("git: nothing is committed here yet")
 	}
+	r.told.know(head)
 	clean := &Working{Repo: r, Head: head, Commit: head}
 	top, held, err := r.top(ctx)
 	if err != nil || !held {
@@ -88,11 +90,7 @@ func (r *Repo) Working(ctx context.Context) (_ *Working, err error) {
 	if err != nil {
 		return nil, err
 	}
-	was, err := r.git(ctx, nil, "rev-parse", "--verify", head+"^{tree}")
-	if err != nil {
-		return nil, err
-	}
-	if tree == string(was) {
+	if strings.TrimSpace(tree) == was {
 		return clean, nil
 	}
 	commit, err := git(nil, "commit-tree", strings.TrimSpace(tree), "-p", head)
@@ -100,6 +98,7 @@ func (r *Repo) Working(ctx context.Context) (_ *Working, err error) {
 		return nil, err
 	}
 	dirty.Commit = strings.TrimSpace(commit)
+	r.told.know(dirty.Commit)
 	return dirty, nil
 }
 

@@ -62,7 +62,7 @@ func (r *Repo) each(ctx context.Context, commit string, want func(path string) b
 	if err != nil {
 		return err
 	}
-	blobs = slices.DeleteFunc(blobs, func(b blob) bool { return !want(b.path) })
+	blobs = slices.DeleteFunc(slices.Clone(blobs), func(b blob) bool { return !want(b.path) })
 	if len(blobs) == 0 {
 		return nil
 	}

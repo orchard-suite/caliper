@@ -70,6 +70,14 @@ meets first:
   exits 0.
 - A name in the map never holds a line number. A renamed file keeps its
   facts through `read.Carry`, so compare two commits only after it.
+- What a file says is kept by what it holds, through `parse` in
+  `internal/read/source.go`, so a tree costs only the files that changed. Raise
+  the version it is given when the same text would say something else, beside
+  the `Reader`'s own.
+- The edit hook is `caliper hook`, named in `.claude-plugin/plugin.json`. It
+  asks `target.effect`, as `caliper check` does, and what it told an agent is
+  kept apart from every answer (`read.Told`). It tells each break once, and it
+  has one second, which a test holds it to on a fixed tree.
 - A reader whose answer follows from the commit alone is a `read.Reader`,
   and is cached. Raise its `Version` when it would answer another way.
   Facts git cannot give again (coverage, findings, owners, plans, traces)
@@ -129,8 +137,8 @@ meets first:
   characters, held in `internal/cli/mcp_test.go`.
 - With no `--at`, a command reads the working tree, which `internal/git`
   hands over as a commit in a store of its own. Nothing is written to the
-  person's repository but the cache, and nothing that follows from edits is
-  cached. A reader of past commits sets `Past`, so edits never count as one.
+  person's repository but the cache, and no map or answer that follows from
+  edits is cached. A reader of past commits sets `Past`, so edits never count as one.
 - Which files are tests is a fact the language's reader writes
   (`facts.KindTest`). An engine never tells a test by its name.
 - Go from a file to what stands for it through `history.Modules`: a unit
@@ -160,7 +168,8 @@ Linux runner.
 
 `make check` runs gofmt, vet for macOS, Linux, and Windows, and every
 test. It has one minute for all of it, and nothing in it calls a model.
-Speed at size is timed by hand on a large checkout, never in the check.
+Speed at size is timed by hand on a large checkout, never in the check; the
+check times only a small fixed tree.
 
 ## Delivery
 

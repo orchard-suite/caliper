@@ -141,7 +141,7 @@ func readRecords(folder string) ([]terraform.Record, error) {
 
 // keepers are the roots a commit's code keeps each state in.
 func (c *Checkout) keepers(ctx context.Context, commit string) (map[terraform.State][]facts.ID, error) {
-	name, err := repositoryKey(ctx, c.repo)
+	name, err := repositoryKey(ctx, c.source())
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (c *Checkout) keepers(ctx context.Context, commit string) (map[terraform.St
 		func(text []byte) (f found, err error) { return f, json.Unmarshal(text, &f) },
 		func(f found) ([]byte, error) { return json.Marshal(f) },
 		func() (found, error) {
-			code, err := terraformCode(ctx, c.repo, commit)
+			code, err := terraformCode(ctx, c.source(), commit)
 			if err != nil {
 				return nil, err
 			}

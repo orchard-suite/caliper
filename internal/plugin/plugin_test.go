@@ -18,6 +18,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gopkg.in/yaml.v3"
+
+	"github.com/orchard-suite/caliper/internal/gittest"
 )
 
 const repository = "../.."
@@ -127,6 +129,8 @@ func TestThePluginStartsTheProgramOfItsRelease(t *testing.T) {
 		t.Errorf("the plugin serves %v", tools)
 	}
 
+	answersEdits(t, root)
+
 	if runtime.GOOS == "windows" {
 		return // a link there needs an administrator
 	}
@@ -136,6 +140,48 @@ func TestThePluginStartsTheProgramOfItsRelease(t *testing.T) {
 	}
 	if out, err := exec.Command(link, "version").CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "caliper 1.2.3" {
 		t.Errorf("through a link it says %q (%v)", out, err)
+	}
+}
+
+// answersEdits runs the hooks the plugin names as an agent's runtime does:
+// through a shell, on an edit that breaks a law.
+func answersEdits(t *testing.T, root string) {
+	t.Helper()
+	var wired struct {
+		Hooks map[string][]struct {
+			Matcher string `json:"matcher"`
+			Hooks   []struct{ Type, Command string }
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal([]byte(text(t, ".claude-plugin/plugin.json")), &wired); err != nil {
+		t.Fatal(err)
+	}
+	r := gittest.New(t)
+	r.Write("go.mod", "module example.com/acme\n")
+	r.Write("laws/caliper.yaml", `
+parts: { all: ./..., far: example.com/far }
+laws: [{ name: near, says: Nothing uses it., from: { decision: ADR-1 }, part: all, never-uses: far, fix: Leave it out. }]
+`)
+	r.Commit("start")
+	r.Write("a.go", "package acme\n\nimport _ \"example.com/far\"\n")
+	for event, tools := range map[string][]string{"PostToolUse": {"Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"}, "PostToolUseFailure": {"Bash"}} {
+		if len(wired.Hooks[event]) != 1 || len(wired.Hooks[event][0].Hooks) != 1 {
+			t.Fatalf("%s has the hooks %v, want one", event, wired.Hooks[event])
+		}
+		hook := wired.Hooks[event][0]
+		if got := strings.Split(hook.Matcher, "|"); !slices.Equal(got, tools) {
+			t.Errorf("after %s the hook is asked of %v, want %v", event, got, tools)
+		}
+		input, err := json.Marshal(map[string]string{"hook_event_name": event, "session_id": event, "cwd": r.Dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("sh", "-c", hook.Hooks[0].Command)
+		cmd.Env = append(os.Environ(), "CLAUDE_PLUGIN_ROOT="+filepath.ToSlash(root))
+		cmd.Stdin = bytes.NewReader(input)
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "fix: Leave it out.") {
+			t.Errorf("after %s the plugin's hook says %q (%v)", event, out, err)
+		}
 	}
 }
 

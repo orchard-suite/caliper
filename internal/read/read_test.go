@@ -32,7 +32,7 @@ func Run() { store.Open() }
 // its unit, each func as a symbol, each import as a link, and each TODO as
 // a finding. calls counts how often it truly read.
 func scan(calls *int) Reader {
-	return Reader{Name: "scan", Version: 1, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
+	return Reader{Name: "scan", Version: 1, Read: func(ctx context.Context, repo *Source, commit string) (*facts.Map, error) {
 		*calls++
 		m := facts.New()
 		files, err := repo.Files(ctx, commit)
@@ -232,7 +232,7 @@ func TestAReaderThatNamesAPartNobodyHoldsIsRefused(t *testing.T) {
 	r := gittest.New(t)
 	r.Write("a", "x")
 	r.Commit("start")
-	lost := Reader{Name: "lost", Version: 1, Read: func(context.Context, *git.Repo, string) (*facts.Map, error) {
+	lost := Reader{Name: "lost", Version: 1, Read: func(context.Context, *Source, string) (*facts.Map, error) {
 		m := facts.New()
 		return m, m.AddMeasure(facts.Measure{Part: facts.File("b"), Kind: "lines", Value: 1, Reader: "lost"})
 	}}

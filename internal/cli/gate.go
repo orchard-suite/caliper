@@ -135,11 +135,11 @@ func gateRows(g delta.Gate) []string {
 		default:
 			continue
 		}
-		rows = slices.Concat(rows, []string{h.Law.Law.Name + ": " + why}, lawText(h.Law.Law), breakRows(h.New, len(h.New)))
+		rows = slices.Concat(rows, []string{h.Law.Law.Name + ": " + why}, brokenText(h.Law.Law), breakRows(h.New, len(h.New)))
 	}
 	for _, l := range g.Edited {
 		rows = slices.Concat(rows, []string{l.Law.Name + ": " + count(len(l.New), "new break", "new breaks") + " of the law as it stood"},
-			lawText(l.Law), breakRows(l.New, len(l.New)),
+			brokenText(l.Law), breakRows(l.New, len(l.New)),
 			[]string{"  A change is judged by the law it met. If the owner agrees to the edit, land it alone first."})
 	}
 	return rows

@@ -12,8 +12,10 @@ func linksOf(t *testing.T, files map[string]string) (*facts.Map, []string) {
 	t.Helper()
 	reading := NewReading()
 	for path, text := range files {
-		if Source(path) || Config(path) {
-			reading.Add(path, []byte(text))
+		if Source(path) {
+			reading.Found(path, Imports(path, []byte(text)))
+		} else if Config(path) {
+			reading.Config(path, []byte(text))
 		}
 	}
 	m, err := reading.Map(sortedKeys(files))

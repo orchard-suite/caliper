@@ -7,6 +7,7 @@ package laws
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -59,6 +60,8 @@ type Law struct {
 	// name of its record.
 	Origin Origin
 	Source string
+	// Owner is who rules when a law and a task disagree.
+	Owner string
 	// Fix is how to end a break.
 	Fix  string
 	Rule Rule
@@ -92,8 +95,12 @@ func (n *names) UnmarshalYAML(node *yaml.Node) error {
 	return node.Decode((*[]string)(n))
 }
 
+// anOwner is who rules on the laws of a file that does not say.
+const anOwner = "the repository's owner"
+
 // fileText is the law file as it is written.
 type fileText struct {
+	Owner string           `yaml:"owner"`
 	Parts map[string]names `yaml:"parts"`
 	Laws  []lawText        `yaml:"laws"`
 }
@@ -143,6 +150,10 @@ func Parse(text []byte) (*File, error) {
 			errs = append(errs, fmt.Errorf("the part %q %w", name, err))
 		}
 	}
+	owner := cmp.Or(strings.TrimSpace(read.Owner), anOwner)
+	if err := oneLine(owner); err != nil {
+		errs = append(errs, fmt.Errorf("the file has %w in owner", err))
+	}
 	seen := map[string]bool{}
 	for i, l := range read.Laws {
 		called := fmt.Sprintf("the law %q", l.Name)
@@ -157,6 +168,7 @@ func Parse(text []byte) (*File, error) {
 		for _, err := range wrong {
 			errs = append(errs, fmt.Errorf("%s %w", called, err))
 		}
+		law.Owner = owner
 		f.Laws = append(f.Laws, law)
 	}
 	if len(errs) > 0 {
@@ -187,6 +199,17 @@ func (f *File) addPart(name string, texts names) error {
 	return nil
 }
 
+// oneLine says why a text is no line of an answer.
+func oneLine(text string) error {
+	switch {
+	case strings.ContainsFunc(strings.TrimSpace(text), func(r rune) bool { return r < ' ' || r == 0x7f }):
+		return errors.New("more than one line")
+	case utf8.RuneCountInString(text) > lineLimit:
+		return fmt.Errorf("more than %d characters", lineLimit)
+	}
+	return nil
+}
+
 // law checks what is written and answers it as a law, with all that is wrong.
 func (l lawText) law(parts map[string]names) (Law, []error) {
 	law := Law{Name: l.Name, Says: l.Says, Fix: l.Fix, Ceiling: l.Ceiling}
@@ -196,13 +219,10 @@ func (l lawText) law(parts map[string]names) (Law, []error) {
 		wrong = append(wrong, errWord)
 	}
 	line := func(key, text, missing string) {
-		switch {
-		case strings.TrimSpace(text) == "":
+		if strings.TrimSpace(text) == "" {
 			bad("%s", missing)
-		case strings.ContainsFunc(strings.TrimSpace(text), func(r rune) bool { return r < ' ' || r == 0x7f }):
-			bad("has more than one line in %s", key)
-		case utf8.RuneCountInString(text) > lineLimit:
-			bad("has more than %d characters in %s", lineLimit, key)
+		} else if err := oneLine(text); err != nil {
+			bad("has %w in %s", err, key)
 		}
 	}
 	if l.Ceiling != nil && *l.Ceiling < 0 {

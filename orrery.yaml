@@ -155,6 +155,16 @@ features:
   surfaces:
     commands: [caliper check]
     tools: [caliper_check]
+# Its door is the hook on each edit, which the plugin starts and the catalog
+# has no kind of surface for. The command is what that hook runs.
+- id: edit-hook
+  title: The edit hook
+  domain: laws
+  status: released
+  since: 0.0.20
+  doc: caliper/domains-and-features#edit-hook
+  surfaces:
+    commands: [caliper hook]
 - id: gate
   title: The gate
   domain: laws

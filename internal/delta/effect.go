@@ -1,6 +1,8 @@
 package delta
 
 import (
+	"sync"
+
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/graph"
 	"github.com/orchard-suite/caliper/internal/laws"
@@ -34,11 +36,21 @@ type Law struct {
 // the first tree's map, carried to the second.
 func Effects(carried *facts.Carried, was, is Tree) Effect {
 	var e Effect
+	// Judging and laying out only read the maps, so all of it runs at once.
+	var working sync.WaitGroup
 	if is.Laws != nil {
-		e.Laws = lawsOf(carried, was, is)
+		working.Go(func() { e.Laws = lawsOf(carried, was, is) })
 	}
-	before, after := graph.Of(was.Map, facts.GrainUnit), graph.Of(is.Map, facts.GrainUnit)
-	e.Cycles = Layouts(carried, before, after, before.Layers().Cycles, after.Layers().Cycles).Cycles
+	var before, after *graph.Graph
+	var had, has []graph.Cycle
+	lay := func(m *facts.Map, g **graph.Graph, cycles *[]graph.Cycle) {
+		*g = graph.Of(m, facts.GrainUnit)
+		*cycles = (*g).Layers().Cycles
+	}
+	working.Go(func() { lay(was.Map, &before, &had) })
+	working.Go(func() { lay(is.Map, &after, &has) })
+	working.Wait()
+	e.Cycles = Layouts(carried, before, after, had, has).Cycles
 	return e
 }
 
@@ -66,7 +78,11 @@ func lawsOf(carried *facts.Carried, was, is Tree) []Law {
 			}
 		}
 	}
-	before, after := is.Laws.Judge(was.Map), is.Laws.Judge(is.Map)
+	var before, after []laws.Result
+	var judging sync.WaitGroup
+	judging.Go(func() { before = is.Laws.Judge(was.Map) })
+	judging.Go(func() { after = is.Laws.Judge(is.Map) })
+	judging.Wait()
 	out := make([]Law, len(after))
 	for i, r := range after {
 		s := match(before[i].Breaks, r.Breaks, now, laws.Break.Name, always)

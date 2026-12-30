@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Repo is one git repository, read through any of its worktrees.
@@ -21,6 +22,21 @@ type Repo struct {
 	common string   // the directory every worktree of the repository shares
 	start  string   // the directory it was found from
 	env    []string // what git's environment holds besides Env
+	told   *told
+}
+
+// told is what git said of commits already asked about. A commit never
+// changes, so it is asked of each once.
+type told struct {
+	lock    sync.Mutex
+	commits map[string]bool // each by its full id
+	blobs   map[string]func() ([]blob, error)
+}
+
+func (t *told) know(commit string) {
+	t.lock.Lock()
+	defer t.lock.Unlock()
+	t.commits[commit] = true
 }
 
 // Open finds the repository a directory is in.
@@ -33,8 +49,12 @@ func Open(ctx context.Context, dir string) (*Repo, error) {
 	if !found {
 		return nil, fmt.Errorf("git: %s has no git directory", dir)
 	}
-	return &Repo{dir: strings.TrimRight(gitDir, "\r"), common: common, start: dir}, nil
+	return &Repo{dir: strings.TrimRight(gitDir, "\r"), common: common, start: dir,
+		told: &told{commits: map[string]bool{}, blobs: map[string]func() ([]blob, error){}}}, nil
 }
+
+// Dir is the git directory of the worktree it was found through.
+func (r *Repo) Dir() string { return r.dir }
 
 // CommonDir is the git directory every worktree of the repository shares.
 func (r *Repo) CommonDir() string { return r.common }
@@ -59,11 +79,19 @@ func (r *Repo) Origin(ctx context.Context) (string, error) {
 
 // Commit answers the full id of the commit a revision names.
 func (r *Repo) Commit(ctx context.Context, rev string) (string, error) {
+	r.told.lock.Lock()
+	known := r.told.commits[rev]
+	r.told.lock.Unlock()
+	if known {
+		return rev, nil
+	}
 	out, err := r.git(ctx, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", rev+"^{commit}")
 	if err != nil {
 		return "", fmt.Errorf("git: %q names no commit here", rev)
 	}
-	return strings.TrimSpace(string(out)), nil
+	id := strings.TrimSpace(string(out))
+	r.told.know(id)
+	return id, nil
 }
 
 // Files are the paths of a commit's files. A symbolic link and a submodule
@@ -81,10 +109,41 @@ func (r *Repo) Files(ctx context.Context, commit string) ([]string, error) {
 	return files, nil
 }
 
+// IDs are the ids of what a commit's files hold, by their paths. Two files
+// that hold the same have one id.
+func (r *Repo) IDs(ctx context.Context, commit string) (map[string]string, error) {
+	blobs, err := r.blobs(ctx, commit)
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]string, len(blobs))
+	for _, b := range blobs {
+		ids[b.path] = b.id
+	}
+	return ids, nil
+}
+
 // blob is one file of a commit, and the id of what it holds.
 type blob struct{ path, id string }
 
+// blobs are a commit's files, in the order of their paths. They are shared,
+// so no caller changes them.
 func (r *Repo) blobs(ctx context.Context, commit string) ([]blob, error) {
+	r.told.lock.Lock()
+	if !r.told.commits[commit] { // a name, which may come to mean another commit
+		r.told.lock.Unlock()
+		return r.listBlobs(ctx, commit)
+	}
+	list, asked := r.told.blobs[commit]
+	if !asked {
+		list = sync.OnceValues(func() ([]blob, error) { return r.listBlobs(ctx, commit) })
+		r.told.blobs[commit] = list
+	}
+	r.told.lock.Unlock()
+	return list()
+}
+
+func (r *Repo) listBlobs(ctx context.Context, commit string) ([]blob, error) {
 	out, err := r.git(ctx, nil, "ls-tree", "-r", "-z", "--full-tree", commit)
 	if err != nil {
 		return nil, err
