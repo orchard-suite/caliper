@@ -73,7 +73,8 @@ func commands() []command {
 		{name: "check", summary: "say what a change breaks, or what an import would before anyone writes it", run: runCheck,
 			tool: "Say if a change breaks the repository's laws or makes a cycle, with each new break's fix. " +
 				"With no arguments it checks your edits; with part and uses, an import not yet written."},
-		{name: "gate", summary: "stop a change that breaks a law anew, before it lands", run: runGate},
+		{name: "gate", summary: "stop a change that breaks a law anew or grew past its plan, before it lands", run: runGate},
+		{name: "plan", summary: "print a plan of the parts a change will touch, for someone to agree to", run: runPlan},
 		{name: "laws", summary: "show the repository's own laws, and what breaks each", run: runLaws},
 		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
 		{name: "hook", summary: "answer an agent's runtime after an edit: which laws it broke, and the fix", run: runHook},

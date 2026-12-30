@@ -173,6 +173,15 @@ features:
   doc: caliper/domains-and-features#gate
   surfaces:
     commands: [caliper gate]
+# The gate holds a change to its plan. The command writes the plan down.
+- id: plan-contract
+  title: The plan contract
+  domain: laws
+  status: released
+  since: 0.0.21
+  doc: caliper/domains-and-features#plan-contract
+  surfaces:
+    commands: [caliper plan]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

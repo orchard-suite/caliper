@@ -13,7 +13,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
 | `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, which laws bind it, and what a change to it reaches |
 | `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
-| `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, the same for two layouts, and what a change does to each law |
+| `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, the same for two layouts, what a change does to each law, and which parts it touched past its plan |
 | `internal/laws` | The law engine: reads the law file, and says which links break each law and which laws bind a part. It also proves each law can fail, by breaking it on paper |
 | `internal/sarif` | Writes what the gate found in SARIF, the standard format for findings |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
@@ -66,6 +66,12 @@ meets first:
   (`internal/cli/released_test.go`, which builds the release from this
   repository's history). When a change means to judge another way, list what
   differs in `onPurpose`, under that release's version.
+- A change's plan rides in its own commits as a signed text
+  (`read.ChangePlan`), never in a file or a note: a file would clash between
+  changes, and a rebase would leave a note behind. The reader answers the
+  parts it names, and `delta.AtGate` says which parts are past it. A plan that
+  does not check out is an error, never a change with no plan. It is no part
+  of the plans reader, whose plans are Terraform's.
 - Exit code 3 is the gate's alone. Every other command answers a break and
   exits 0.
 - A name in the map never holds a line number. A renamed file keeps its

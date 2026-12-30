@@ -14,7 +14,8 @@ import (
 	"github.com/orchard-suite/caliper/internal/sarif"
 )
 
-// runGate stops a change that breaks a law anew. It is the one command that
+// runGate stops a change that breaks a law anew, or that touched more than
+// its plan named. It is the one command that
 // fails on a break, with an exit code of its own.
 func runGate(c *call) int {
 	t, fs := newTarget(c)
@@ -27,6 +28,7 @@ func runGate(c *call) int {
 	var g delta.Gate
 	var base string
 	var file, old *laws.File
+	var plans []read.ChangePlan
 	err := t.open(func(checkout *read.Checkout) (err error) {
 		checkout = checkout.Guarded()
 		if base, err = checkout.LandsOn(c.ctx, t.commit, *onto); err != nil {
@@ -39,14 +41,18 @@ func runGate(c *call) int {
 		if old, err = t.laws(checkout, base); err != nil && !errors.Is(err, errRefused) {
 			return err
 		}
-		if file == nil && old == nil {
+		var plan *delta.Plan
+		if plans, plan, err = t.planned(checkout, base); err != nil {
+			return err
+		}
+		if file == nil && old == nil && plan == nil {
 			return nil
 		}
 		was, m, err := t.beside(checkout, base, nil)
 		if err != nil {
 			return err
 		}
-		g = delta.AtGate(was.carried, delta.Tree{Map: was.m, Laws: old}, delta.Tree{Map: m, Laws: file})
+		g = delta.AtGate(was.carried, delta.Tree{Map: was.m, Laws: old}, delta.Tree{Map: m, Laws: file}, plan)
 		return nil
 	})
 	if err != nil {
@@ -61,11 +67,11 @@ func runGate(c *call) int {
 			return t.fail(err)
 		}
 	}
-	rows := gateRows(g)
+	rows := append(gateRows(g), pastRows(t, g.Reach, plans, *onto)...)
 	if *from < 1 || *from > max(1, len(rows)) {
 		return t.refuse(fmt.Errorf("--from %d is not one of the %d rows", *from, len(rows)))
 	}
-	fmt.Fprint(c.stdout, page(gateHead(t, base, g, file, old), rows, *from, func(next int) string {
+	fmt.Fprint(c.stdout, page(gateHead(t, base, g, file, old, plans), rows, *from, func(next int) string {
 		return t.again("onto", base, "from", strconv.Itoa(next))
 	}))
 	if g.Stops() {
@@ -75,7 +81,7 @@ func runGate(c *call) int {
 }
 
 // gateHead says what was judged, and what it comes to.
-func gateHead(t *target, base string, g delta.Gate, file, old *laws.File) string {
+func gateHead(t *target, base string, g delta.Gate, file, old *laws.File, plans []read.ChangePlan) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "The gate judges %s by what it adds to %.12s.\n", t.name(), base)
 	var broken, over, edited []string
@@ -101,6 +107,7 @@ func gateHead(t *target, base string, g delta.Gate, file, old *laws.File) string
 	if len(edited) > 0 {
 		fmt.Fprintf(&b, "STOP: it breaks a law and edits that law too: %s.\n", few(edited))
 	}
+	b.WriteString(reachText(g.Reach, plans))
 	switch {
 	case g.Stops():
 	case file == nil && old == nil:

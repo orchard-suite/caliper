@@ -10,13 +10,17 @@ import (
 	"testing"
 
 	"github.com/orchard-suite/caliper/internal/git"
+	"github.com/orchard-suite/caliper/internal/gittest"
 	"github.com/orchard-suite/caliper/internal/laws"
 )
 
 // onPurpose is what this build finds another way than a release did, by that
 // release's version: a line as the test prints it. A change that means to
 // judge another way says so here, and its own release makes the entry idle.
-var onPurpose = map[string][]string{}
+var onPurpose = map[string][]string{
+	// The gate holds a change to its plan.
+	"0.0.20": {"now: error new caliper/plan web/web.go caliper/plan\t./web"},
+}
 
 // released builds the last release from its own commit, the one that wrote
 // VERSION last. It needs this repository's history and no network.
@@ -125,4 +129,13 @@ func TestTheLastReleaseJudgesAChangeTheSame(t *testing.T) {
 	agree("a break of every rule", exitStopped)
 	r.Write(laws.Path, strings.Replace(text, "never-uses: far", "never-uses: web", 1))
 	agree("a law edited by the change it judges", exitStopped)
+
+	r.Git("reset", "-q", "--hard")
+	r.Git("clean", "-q", "-f", "-d")
+	owner := gittest.Key(t)
+	r.Trust(owner)
+	signPlan(t, r, owner, plan(t, r, "--part", "./app", "--part", "./store"))
+	r.Write("store/loud.go", goFile("store", "fmt"))
+	r.Write("web/web.go", goFile("web", module+"store", "fmt"))
+	agree("a change past its plan", exitStopped)
 }
