@@ -7,6 +7,9 @@ name: Build
 # assets, and as one signed OCI artifact,
 # ghcr.io/orchard-suite/caliper:cli-<version>, so a machine or an estate's
 # forge can verify it and serve it with no GitHub credential.
+# The same job then packs the agent plugin around those very files, never a
+# second build, and publishes it signed as
+# ghcr.io/orchard-suite/caliper:plugin-<version> and as a release asset.
 
 on:
   workflow_call:
@@ -34,7 +37,8 @@ jobs:
       packages: write
       id-token: write
     steps:
-      - uses: orchard-suite/pipelines/actions/cli@v2
+      - id: cli
+        uses: orchard-suite/pipelines/actions/cli@v2
         with:
           tag: ${{ inputs.tag }}
           image: ghcr.io/orchard-suite/caliper
@@ -44,4 +48,18 @@ jobs:
           version-var: github.com/orchard-suite/caliper/internal/cli.Version
           prefix: cli-
           artifact-type: application/vnd.orchard-suite.caliper.v1
+          release-assets: 'true'
+      - uses: orchard-suite/pipelines/actions/plugin@v2
+        with:
+          tag: ${{ inputs.tag }}
+          image: ghcr.io/orchard-suite/caliper
+          name: caliper
+          # The launcher must start the program of this very tag, or nothing
+          # is published.
+          build: |
+            scripts/plugin-programs.sh "${{ steps.cli.outputs.dist }}"
+            test "$(bin/caliper version)" = "caliper $(cat VERSION)"
+          files: |
+            bin bin
+            LICENSE LICENSE
           release-assets: 'true'

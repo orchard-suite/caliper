@@ -1,1 +1,5 @@
 dist/
+# The launchers are kept; the programs make plugin puts beside them are not.
+!/bin/
+/bin/*-*/
+/bin/SHA256SUMS

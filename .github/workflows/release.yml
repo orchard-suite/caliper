@@ -29,3 +29,11 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
+
+  # Last, the branch `released` moves here, once both artifacts exist and are
+  # signed. A marketplace that follows it never sees a release half made.
+  released:
+    needs: [version, build]
+    uses: ./.github/workflows/released.yml
+    with:
+      ref: ${{ needs.version.outputs.tag }}

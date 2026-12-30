@@ -26,3 +26,13 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make check
+
+  # The plugin starts another way on Windows, so its test runs there too.
+  plugin-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/plugin
