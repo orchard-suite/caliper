@@ -70,7 +70,7 @@ laws:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(down.Links) != 1 || down.Links[0].From != facts.File("ui/page/a.ts") || down.Uses != facts.File("ui/kit/b.ts") || len(down.Laws) != 0 {
+	if len(down.Links) != 1 || down.Links[0].From != facts.File("ui/page/a.ts") || down.Uses != facts.File("ui/kit/b.ts") || len(down.Laws[0].New) != 0 {
 		t.Errorf("a page using the kit: %+v", down)
 	}
 	// Only the file that has the old import gets the new one.

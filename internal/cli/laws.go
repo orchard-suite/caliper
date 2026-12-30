@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -22,7 +23,7 @@ func runLaws(c *call) int {
 	var file *laws.File
 	var m *facts.Map
 	err := t.open(func(checkout *read.Checkout) (err error) {
-		if file, err = t.laws(checkout); err != nil || file == nil {
+		if file, err = t.laws(checkout, t.commit); err != nil || file == nil {
 			return err
 		}
 		m, err = t.mapOf(checkout, t.commit, nil)
@@ -53,15 +54,18 @@ func runLaws(c *call) int {
 	return exitOK
 }
 
-// laws reads the law file of what was asked for, and nil where there is none.
-func (t *target) laws(c *read.Checkout) (*laws.File, error) {
-	text, held, err := c.Text(t.call.ctx, t.commit, laws.Path)
+// errRefused is what a law file that cannot be used comes to.
+var errRefused = errors.New(laws.Path + " is refused")
+
+// laws reads the law file of a commit, and nil where there is none.
+func (t *target) laws(c *read.Checkout, commit string) (*laws.File, error) {
+	text, held, err := c.Text(t.call.ctx, commit, laws.Path)
 	if err != nil || !held {
 		return nil, err
 	}
 	file, err := laws.Parse(text)
 	if err != nil {
-		return nil, fmt.Errorf("%s is refused:\n%w", laws.Path, err)
+		return nil, fmt.Errorf("%w:\n%w", errRefused, err)
 	}
 	return file, nil
 }

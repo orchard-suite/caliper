@@ -80,7 +80,7 @@ func ask(t *testing.T, m *facts.Map, name string) Ties {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Of(m, part)
+	return Of(m, nil, part)
 }
 
 // told writes the ties as short text, to compare.

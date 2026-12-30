@@ -14,7 +14,6 @@ import (
 
 	"github.com/orchard-suite/caliper/internal/delta"
 	"github.com/orchard-suite/caliper/internal/facts"
-	"github.com/orchard-suite/caliper/internal/graph"
 	"github.com/orchard-suite/caliper/internal/history"
 	"github.com/orchard-suite/caliper/internal/laws"
 	"github.com/orchard-suite/caliper/internal/ties"
@@ -53,22 +52,9 @@ type Answer struct {
 	// NewFile says the part is a file nobody has written, and Tests that only
 	// tests would make the links, which break no law and close no cycle.
 	NewFile, Tests bool
-	// Laws are the ones the change touches, in the file's order, and Judged
-	// how many there are in all.
-	Laws   []Law
-	Judged int
-	// Blind are the laws that cannot be judged in full.
-	Blind []laws.Result
-	// Cycles are what becomes of the cycles between modules.
-	Cycles delta.Cycles
-}
-
-// Law is what a change does to one law.
-type Law struct {
-	laws.Law
-	// New are breaks the change makes, and Ended ones it ends. Standing are
-	// links of the change that are there already and break the law now.
-	New, Ended, Standing []laws.Break
+	// Effect is what the change does. A law's Standing breaks are only those
+	// of the links the change would make, which are there already.
+	delta.Effect
 }
 
 // Try answers what a change would do to a repository. file is nil where the
@@ -131,53 +117,24 @@ func Try(m *facts.Map, file *laws.File, change Change, draft Draft) (*Answer, er
 	if len(a.Links) == 0 {
 		return nil, fmt.Errorf("%s is in %s already, and a part uses itself with no import", a.Part.ID.Label(), a.Uses.Label())
 	}
-	if file != nil {
-		a.judge(file, t.was, is)
-	}
-	before, after := graph.Of(t.was, facts.GrainUnit), graph.Of(is, facts.GrainUnit)
 	same := &facts.Carried{Kept: t.was, Lost: facts.New()}
-	a.Cycles = delta.Layouts(same, before, after, before.Layers().Cycles, after.Layers().Cycles).Cycles
+	a.Effect = delta.Effects(same, delta.Tree{Map: t.was, Laws: file}, delta.Tree{Map: is, Laws: file})
+	a.own()
 	return a, nil
 }
 
 // reader is who says a link that is only on paper.
 const reader = "what-if"
 
-// judge asks the laws of both maps, and keeps the ones that differ or that
-// the change's own links break.
-func (a *Answer) judge(file *laws.File, was, is *facts.Map) {
+// own leaves in each law's standing breaks only the ones the change's links
+// make: the rest are no matter of the change.
+func (a *Answer) own() {
 	own := map[string]bool{}
 	for _, l := range a.Links {
 		own[l.Name()] = true
 	}
-	before, after := file.Judge(was), file.Judge(is)
-	a.Judged = len(after)
-	for i, now := range after {
-		if now.Blind() {
-			a.Blind = append(a.Blind, now)
-		}
-		law := Law{Law: now.Law}
-		old, left := map[string]bool{}, map[string]bool{}
-		for _, b := range before[i].Breaks {
-			old[b.Name()] = true
-		}
-		for _, b := range now.Breaks {
-			left[b.Name()] = true
-			switch {
-			case !old[b.Name()]:
-				law.New = append(law.New, b)
-			case own[b.Link.Name()]:
-				law.Standing = append(law.Standing, b)
-			}
-		}
-		for _, b := range before[i].Breaks {
-			if !left[b.Name()] {
-				law.Ended = append(law.Ended, b)
-			}
-		}
-		if len(law.New)+len(law.Ended)+len(law.Standing) > 0 {
-			a.Laws = append(a.Laws, law)
-		}
+	for i := range a.Laws {
+		a.Laws[i].Standing = slices.DeleteFunc(a.Laws[i].Standing, func(b laws.Break) bool { return !own[b.Link.Name()] })
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/history"
+	"github.com/orchard-suite/caliper/internal/laws"
 	"github.com/orchard-suite/caliper/internal/read"
 	"github.com/orchard-suite/caliper/internal/ties"
 )
@@ -16,7 +17,7 @@ import (
 func runTies(c *call) int {
 	t, fs := newTarget(c)
 	t.takesWord("part", "a file or directory by its path from the repository's root, or a package by its name")
-	show := fs.String("show", "", "one `section` of a part's answer, at full length: used-by, uses, changes, or reach")
+	show := fs.String("show", "", "one `section` of a part's answer, at full length: used-by, uses, changes, laws, or reach")
 	from := fs.Int("from", 1, "the `row` to start at")
 	if code, ok := t.parse(); !ok {
 		return code
@@ -30,7 +31,18 @@ func runTies(c *call) int {
 	if *show != "" && !slices.Contains(sectionNames, *show) {
 		return t.refuse(fmt.Errorf("--show %q is none of %s", *show, strings.Join(sectionNames, ", ")))
 	}
-	m, err := t.read(read.History)
+	var m *facts.Map
+	var law lawful
+	err := t.open(func(checkout *read.Checkout) (err error) {
+		if t.word != "" {
+			law.file, err = t.laws(checkout, t.commit)
+			if law.refused = errors.Is(err, errRefused); err != nil && !law.refused {
+				return err
+			}
+		}
+		m, err = t.mapOf(checkout, t.commit, []read.Reader{read.History})
+		return err
+	})
 	if err != nil {
 		return t.fail(err)
 	}
@@ -41,7 +53,7 @@ func runTies(c *call) int {
 	if err != nil {
 		return t.fail(fmt.Errorf("%w, at %s", err, t.name()))
 	}
-	return t.part(ties.Of(m, part), *show, *from)
+	return t.part(ties.Of(m, law.file, part), law, *show, *from)
 }
 
 // pairs answers for a whole repository: the files that change together with
@@ -66,6 +78,13 @@ func (t *target) pairs(together history.Ties, from int) int {
 	return exitOK
 }
 
+// lawful is the law file a part is asked about under. A refused one binds
+// nothing yet, and is no reason to say nothing else of the part.
+type lawful struct {
+	file    *laws.File
+	refused bool
+}
+
 // section is one list of a part's answer.
 type section struct {
 	name  string
@@ -74,12 +93,12 @@ type section struct {
 }
 
 // sectionNames are the sections, in the order an answer has them.
-var sectionNames = []string{"used-by", "uses", "changes", "reach"}
+var sectionNames = []string{"used-by", "uses", "changes", "laws", "reach"}
 
 // part answers for one part: every section, each cut to its share of the
 // answer, or one section alone.
-func (t *target) part(got ties.Ties, show string, from int) int {
-	sections := sectionsOf(got)
+func (t *target) part(got ties.Ties, law lawful, show string, from int) int {
+	sections := sectionsOf(got, law)
 	head := t.partHead(got)
 	if show != "" {
 		s := sections[slices.Index(sectionNames, show)]
@@ -93,7 +112,10 @@ func (t *target) part(got ties.Ties, show string, from int) int {
 	out := head
 	if !got.Read {
 		// A list of links nobody read would say there are none.
-		sections = slices.DeleteFunc(sections, func(s section) bool { return s.name != "changes" })
+		sections = slices.DeleteFunc(sections, func(s section) bool { return s.name != "changes" && s.name != "laws" })
+	}
+	if law.file == nil && !law.refused {
+		sections = slices.DeleteFunc(sections, func(s section) bool { return s.name == "laws" })
 	}
 	for i, s := range sections {
 		// What a short section leaves goes to the ones after it.
@@ -144,7 +166,7 @@ func (t *target) cutOff() string {
 	return ""
 }
 
-func sectionsOf(got ties.Ties) []section {
+func sectionsOf(got ties.Ties, law lawful) []section {
 	usedBy := section{"used-by", "Used by " + count(len(got.UsedBy), "part", "parts") + ".", [][]string{{"files", "tests", "part"}}}
 	for _, u := range got.UsedBy {
 		usedBy.table = append(usedBy.table, []string{strconv.Itoa(u.Files), strconv.Itoa(u.Tests), partLabel(u.ID)})
@@ -195,7 +217,31 @@ func sectionsOf(got ties.Ties) []section {
 	}
 	reach.title = fmt.Sprintf("A change can reach %s, with %s behind it, %d of them its own.",
 		count(len(got.Reach), "more part", "more parts"), count(tests, "test file", "test files"), got.OwnTests)
-	return []section{usedBy, uses, changes, reach}
+	return []section{usedBy, uses, changes, lawSection(got, law), reach}
+}
+
+// lawSection lists the laws that bind a part, and which way each does.
+func lawSection(got ties.Ties, law lawful) section {
+	s := section{name: "laws", table: [][]string{{"limits", "law", "says"}}}
+	switch {
+	case law.refused:
+		s.title = fmt.Sprintf("The laws that bind it are not known: %s is refused, and caliper laws says why.", laws.Path)
+		return s
+	case law.file == nil:
+		s.title = fmt.Sprintf("Bound by no law: the repository holds no %s.", laws.Path)
+		return s
+	}
+	for _, b := range got.Laws {
+		limits := "its users"
+		if b.Uses && b.Users {
+			limits = "both"
+		} else if b.Uses {
+			limits = "its uses"
+		}
+		s.table = append(s.table, []string{limits, b.Law.Name, b.Law.Says})
+	}
+	s.title = "Bound by " + count(len(got.Laws), "law", "laws") + "."
+	return s
 }
 
 // partLabel names any part to a person.

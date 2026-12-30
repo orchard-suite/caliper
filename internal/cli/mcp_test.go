@@ -135,7 +135,7 @@ func TestAToolAnswersAsItsCommandDoes(t *testing.T) {
 	}{
 		{map[string]any{"path": "store"}, `takes no "path"; it takes at, from, part, repo, show`},
 		{map[string]any{"part": []string{"store"}}, "part takes one value"},
-		{map[string]any{"part": "store", "show": "all"}, "used-by, uses, changes, reach"},
+		{map[string]any{"part": "store", "show": "all"}, "used-by, uses, changes, laws, reach"},
 		{map[string]any{"part": "stoer"}, "no part is named"},
 		{map[string]any{"from": "x"}, "invalid value"},
 	} {

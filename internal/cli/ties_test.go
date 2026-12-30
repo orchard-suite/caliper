@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/orchard-suite/caliper/internal/gittest"
+	"github.com/orchard-suite/caliper/internal/laws"
 )
 
 // tied is a made-up repository where the wire's two ends change together, and
@@ -121,7 +122,7 @@ func TestTiesRefusesWhatItCannotRead(t *testing.T) {
 		{[]string{"--help"}, exitOK, "[part]"},
 		{[]string{"--show", "uses"}, exitUsage, "none is named"},
 		{[]string{"app", "--from", "2"}, exitUsage, "--from needs --show"},
-		{[]string{"app", "--show", "all"}, exitUsage, "used-by, uses, changes, reach"},
+		{[]string{"app", "--show", "all"}, exitUsage, "used-by, uses, changes, laws, reach"},
 		{[]string{"app", "--show", "changes", "--from", "3"}, exitUsage, "--from 3"},
 	} {
 		code, out, stderr := run(append([]string{"ties", "--repo", r.Dir}, c.args...)...)
@@ -198,4 +199,34 @@ func TestTiesAnswersOnAWorkingTree(t *testing.T) {
 	if len(out) > answerLimit {
 		t.Errorf("the answer holds %d bytes", len(out))
 	}
+}
+
+func TestTiesNamesTheLawsThatBindAPart(t *testing.T) {
+	t.Parallel()
+	r, _, _ := acme(t)
+	ask := func(args ...string) string {
+		t.Helper()
+		code, out, stderr := run(append([]string{"ties", "--repo", r.Dir}, args...)...)
+		if code != exitOK || len(out) > answerLimit {
+			t.Fatalf("caliper ties %v = %d, %d bytes, %q", args, code, len(out), stderr)
+		}
+		return out
+	}
+	if out := ask("app"); strings.Contains(out, "aw") {
+		t.Errorf("a repository with no laws hears of them:\n%s", out)
+	}
+	says(t, ask("app", "--show", "laws"), "Bound by no law: the repository holds no laws/caliper.yaml.\n")
+
+	r.Write(laws.Path, acmeLaws)
+	want := "Bound by 3 laws.\n   limits       law  says\n" +
+		"its users  top-down  The app uses the web, and the web uses the store.\n" +
+		" its uses     apart  The app never uses the far package.\n" +
+		" its uses  one-user  Only the web may use the far package.\n"
+	says(t, ask("app"), want)
+	says(t, ask("app", "--show", "laws"), want)
+	says(t, ask("example.com/far"), "Bound by 2 laws.\n", "its users  one-user  ", "its users     apart  ")
+	says(t, ask("web"), "Bound by 1 law.\n", "both  top-down  ")
+
+	r.Write(laws.Path, "laws: nonsense\n")
+	says(t, ask("app"), "The laws that bind it are not known: laws/caliper.yaml is refused", "Used by ")
 }
