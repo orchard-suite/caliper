@@ -93,6 +93,10 @@ func (t *target) help() {
 // of its Terraform roots, in the order it runs them.
 const rootsVar = "CALIPER_ROOTS"
 
+// plansVar names the variable that says which folder holds the records the
+// infra tool wrote beside each apply.
+const plansVar = "CALIPER_PLANS"
+
 // read answers the map of what was asked for: its code, in every language
 // Caliper reads, and the facts of the readers named.
 func (t *target) read(readers ...read.Reader) (m *facts.Map, err error) {
@@ -167,6 +171,9 @@ func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (
 	m, err := c.At(t.call.ctx, commit, slices.Concat(readers, read.Code)...)
 	if err != nil {
 		return nil, err
+	}
+	if err := c.Plans(t.call.ctx, m, commit, os.Getenv(plansVar)); err != nil {
+		return nil, fmt.Errorf("the plans reader: %w", err)
 	}
 	if err := read.RootOrder(m, os.Getenv(rootsVar)); err != nil {
 		return nil, fmt.Errorf("%s: %w", rootsVar, err)

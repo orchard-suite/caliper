@@ -67,6 +67,7 @@ func commands() []command {
 			tool: "Say what a file, package, or directory ties together: what uses it, what it uses, which files change with it, " +
 				"and what a change to it can reach, with the tests behind that. Ask it before you change code. " +
 				"With no part, it lists the files that change together with no link between them."},
+		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
 		{name: "mcp", summary: "serve the agent tools on standard input and output (MCP)", run: runMCP},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},
 		{name: "version", aliases: []string{"-v", "--version"}, summary: "print the version", run: runVersion},

@@ -63,6 +63,12 @@ func Of(m *facts.Map, grain facts.Grain) *Graph {
 			outside[l.To] = true
 			continue
 		}
+		if from := m.Holder(l.From); from.Grain() == facts.GrainUnit {
+			// Another repository may use this one, and has no place in its layout.
+			if p, _ := m.Part(from); !held(p) {
+				continue
+			}
+		}
 		if tests[fileOf(m, l.From)] {
 			g.Tests++
 			continue

@@ -16,7 +16,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, and the same for two layouts |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
 | `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
-| `internal/terraform` | What Terraform code, an `infra.yaml`, and a company's list of roots say, from their text alone |
+| `internal/terraform` | What Terraform code, an `infra.yaml`, a company's list of roots, and the records of what each apply resolved say, from their text alone |
 | `internal/typescript` | What the TypeScript reader knows of the language: it finds imports in text and works out where each one leads. It runs no git |
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
@@ -40,6 +40,13 @@ meets first:
   and is cached. Raise its `Version` when it would answer another way.
   Facts git cannot give again (coverage, findings, owners, plans, traces)
   join through `Map.Merge` and never enter the cache.
+- What git cannot give again is kept with each landing, as a signed note
+  under `read.KeptRef`. `caliper keep` prints its text and the lander signs
+  and pushes it: Caliper holds no key. A new kind of such a fact (coverage,
+  findings, traces) joins what `Checkout.Keep` encodes, never a second note.
+  Old notes must read back at every later version (`facts.Format`).
+- What a drop reader is brought speaks for the working tree and HEAD alone.
+  Any other commit gets what was kept (`Checkout.Plans`).
 - The map holds each commit as a change, never a count worked out from
   them. How often a file changed, who changed it, and which files change
   together are read from the changes by an engine.

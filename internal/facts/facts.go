@@ -44,8 +44,8 @@ const (
 )
 
 // Part is one node of the map and the part it belongs to. A unit or a symbol
-// that belongs to nothing is code the repository uses and does not hold,
-// such as a third-party package.
+// that belongs to nothing is code the repository does not hold: what it
+// uses, such as a third-party package, or what uses it.
 type Part struct {
 	ID ID `json:"id"`
 	In ID `json:"in,omitzero"`

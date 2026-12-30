@@ -348,7 +348,9 @@ func split[F any](list []F, move func(*F) bool) (kept, lost []F) {
 }
 
 // Format is the shape Encode writes. It goes up when that shape, or what a
-// name is made of, changes.
+// name is made of, changes. Maps kept in git notes are read back at every
+// later version, and git cannot give their facts again: raise it only with a
+// Decode that still reads the ones before.
 const Format = 2
 
 // document is the map as it is written: each list in the order of its names,

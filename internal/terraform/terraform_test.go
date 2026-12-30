@@ -110,7 +110,7 @@ func TestThePackageReachesNothingOutsideItsInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	may := []string{"errors", "fmt", "maps", "net/url", "path", "regexp", "slices", "strings",
+	may := []string{"encoding/json", "errors", "fmt", "maps", "net/url", "path", "regexp", "slices", "strings", "time",
 		"github.com/hashicorp/hcl/v2", "github.com/hashicorp/hcl/v2/hclsyntax", "github.com/hashicorp/hcl/v2/json",
 		"github.com/zclconf/go-cty/cty", "gopkg.in/yaml.v3"}
 	for name, f := range pkgs["terraform"].Files {
