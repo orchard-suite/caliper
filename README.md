@@ -66,7 +66,7 @@ when the repository's `.mailmap` says so.
 The size reader counts the lines of each text file, in any language.
 
 The Go reader names every package of every module in the repository, the
-files in each, and what each file imports, tests included. A third-party
+files in each, what each file imports, and which files are tests. A third-party
 package is a part too, and so is one of the standard library, under a
 toolchain of its own. It gives what `go list` knows, for every system and
 every build tag at once. It reads the committed files itself, so it needs no
