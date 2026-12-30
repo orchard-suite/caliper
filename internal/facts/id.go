@@ -87,6 +87,15 @@ func (id ID) Toolchain() string {
 	return ""
 }
 
+// wide are the toolchains whose unit holds many directories. A package of
+// npm is what gets published, and it may be a whole system.
+var wide = map[string]bool{"npm": true}
+
+// Wide says the part is a unit that holds many directories, so being in it
+// together says little of two files. A language with such a unit imports
+// files by name, so its reader knows each link between them.
+func (id ID) Wide() bool { return id.grain == GrainUnit && wide[id.scope] }
+
 // IsZero says the ID names nothing.
 func (id ID) IsZero() bool { return id == ID{} }
 

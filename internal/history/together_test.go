@@ -175,3 +175,23 @@ func TestMassChangesAndMovesPairNothing(t *testing.T) {
 	m.change(5, touch("a", "b")...)
 	hidden(t, m, pair("a", "b", 5, 5))
 }
+
+func TestInAWideUnitOnlyALinkExplainsAPair(t *testing.T) {
+	m := newMap(t, "a", "b", "c", "d", "e", "f", "g")
+	one, two := facts.Unit("npm", "one"), facts.Unit("npm", "two")
+	for unit, files := range map[facts.ID][]string{one: {"a", "b", "c", "d"}, two: {"e", "f", "g"}} {
+		m.must(m.AddPart(facts.Part{ID: unit, In: facts.Repository()}))
+		for _, f := range files {
+			m.must(m.AddPart(facts.Part{ID: facts.File(f), In: unit}))
+		}
+	}
+	m.link(facts.File("a"), facts.Imports, facts.File("b"))
+	m.link(facts.File("a"), facts.Imports, facts.File("e"))
+	m.link(facts.File("d"), facts.Imports, two)
+	m.change(9, touch("a", "b")...)
+	m.change(8, touch("c", "g")...) // Their units are linked, and they are not.
+	m.change(7, touch("d", "f")...) // One imports all that the other is in.
+	hidden(t, m, pair("c", "g", 8, 8))
+	m.change(20, touch("b", "c")...)
+	hidden(t, m, pair("b", "c", 20, 37))
+}

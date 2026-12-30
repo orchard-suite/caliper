@@ -14,6 +14,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
 | `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
 | `internal/terraform` | What Terraform code, an `infra.yaml`, and a company's list of roots say, from their text alone |
+| `internal/typescript` | What the TypeScript reader knows of the language: it finds imports in text and works out where each one leads. It runs no git |
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
@@ -51,9 +52,14 @@ meets first:
   `read.RootOrder`.
 - An answer that follows from more than the commit says so in
   `Reader.Given`, which is part of its cache key.
+- `internal/typescript` reads tokens and builds no tree. After a change to
+  it, compare its imports with the TypeScript compiler's own on a large
+  checkout, by hand: they agreed on every one when it was written.
 - An engine takes a map and answers a value. It runs no git and prints
   nothing.
-- Which module a file is in is answered in one place, `history.Modules`.
+- Which module a file is in is answered in one place, `history.Modules`. A
+  unit that holds many directories, such as an npm package, is a wide one
+  (`facts.ID.Wide`) and no module.
 - What "often change together" means, and which link explains a pair, is
   in `internal/history/together.go`. A change to either breaks the count's
   comparison with its own past, so it is a decision, never a tune.
