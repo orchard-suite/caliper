@@ -58,6 +58,14 @@ features:
   status: released
   since: 0.0.8
   doc: caliper/domains-and-features#go
+# Plumbing: every command that reads the map asks it, and it has no door of
+# its own.
+- id: terraform
+  title: Terraform reader
+  domain: readers
+  status: released
+  since: 0.0.9
+  doc: caliper/domains-and-features#terraform
 - id: hot
   title: Hot spots
   domain: history

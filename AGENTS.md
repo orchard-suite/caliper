@@ -13,6 +13,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
 | `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
+| `internal/terraform` | What Terraform code, an `infra.yaml`, and a company's list of roots say, from their text alone |
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
@@ -42,6 +43,14 @@ meets first:
 - The Go reader is held to `go list` by a test, on made-up code and on
   Caliper's own. It never runs Go itself: `go list` answers for one system
   and one set of tags.
+- A Terraform root is named as the Orrery catalog names it, so numbers join
+  that record. `internal/terraform` reads text it is handed: it reaches no
+  process, network, or file, and a test holds it to that.
+- The order of Terraform roots comes from a company's own list, never from
+  this repository, and joins the map after the readers, in
+  `read.RootOrder`.
+- An answer that follows from more than the commit says so in
+  `Reader.Given`, which is part of its cache key.
 - An engine takes a map and answers a value. It runs no git and prints
   nothing.
 - Which module a file is in is answered in one place, `history.Modules`.
