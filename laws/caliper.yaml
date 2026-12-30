@@ -12,6 +12,7 @@ parts:
     - ./internal/graph
     - ./internal/history
     - ./internal/laws
+    - ./internal/sarif
     - ./internal/ties
     - ./internal/whatif
   parsers:

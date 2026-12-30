@@ -21,6 +21,8 @@ const (
 	exitOK     = 0
 	exitFailed = 1
 	exitUsage  = 2
+	// exitStopped is the gate's alone: it ran, and the change may not land.
+	exitStopped = 3
 )
 
 // command is one verb. The feature it belongs to is declared in orrery.yaml,
@@ -70,6 +72,7 @@ func commands() []command {
 		{name: "check", summary: "say what a change breaks, or what an import would before anyone writes it", run: runCheck,
 			tool: "Say if a change breaks the repository's laws or makes a cycle, with each new break's fix. " +
 				"With no arguments it checks your edits; with part and uses, an import not yet written."},
+		{name: "gate", summary: "stop a change that breaks a law anew, before it lands", run: runGate},
 		{name: "laws", summary: "show the repository's own laws, and what breaks each", run: runLaws},
 		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
 		{name: "mcp", summary: "serve the agent tools on standard input and output (MCP)", run: runMCP},
