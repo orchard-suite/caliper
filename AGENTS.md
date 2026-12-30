@@ -9,8 +9,9 @@ installed on machines, not a member. `README.md` says what it does today.
 | Path | Holds |
 | --- | --- |
 | `cmd/caliper` | The program's entry point |
-| `internal/cli` | The commands, and the test that holds them to `orrery.yaml` |
+| `internal/cli` | The commands, the server of agent tools over them, and the test that holds them to `orrery.yaml` |
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
+| `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, and what a change to it reaches |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
 | `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
 | `internal/terraform` | What Terraform code, an `infra.yaml`, and a company's list of roots say, from their text alone |
@@ -69,8 +70,21 @@ meets first:
 - A file is followed through history in one place, `trace` in
   `internal/git`.
 - Caliper ships no rule and gives no score.
-- A tool for an agent carries the program's name, such as `caliper_ties`.
-  A generic word is fine as a verb here, such as `caliper ties`.
+- A command becomes an agent's tool by the `tool` words on its line in
+  `commands`. The tool carries the program's name, such as `caliper_ties`,
+  takes the command's own flags, and runs the command. Never write a second
+  answer for agents. A generic word is fine as a verb here, such as
+  `caliper ties`.
+- A tool's words and a whole question on a fixed tree each have a budget in
+  characters, held in `internal/cli/mcp_test.go`.
+- With no `--at`, a command reads the working tree, which `internal/git`
+  hands over as a commit in a store of its own. Nothing is written to the
+  person's repository but the cache, and nothing that follows from edits is
+  cached. A reader of past commits sets `Past`, so edits never count as one.
+- Which files are tests is a fact the language's reader writes
+  (`facts.KindTest`). An engine never tells a test by its name.
+- Go from a file to what stands for it through `history.Modules`: a unit
+  may be a whole system, and then its files stand for themselves.
 - A feature is declared in `orrery.yaml` in the commit that ships it, with
   every door to it, and never before. A new command with no feature fails
   the check.

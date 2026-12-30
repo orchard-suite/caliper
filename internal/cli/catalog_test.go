@@ -54,23 +54,31 @@ func TestTheCatalogFileNamesTheProgramAndItsDomains(t *testing.T) {
 	}
 }
 
-// Every command belongs to exactly one feature, and no feature names a
-// command the program lacks.
-func TestEveryCommandBelongsToOneFeature(t *testing.T) {
-	owners := map[string][]string{}
-	for _, ft := range readCatalogFile(t).Features {
-		for _, c := range ft.Surfaces["commands"] {
-			owners[c] = append(owners[c], ft.ID)
-		}
-	}
+// Every command and every agent's tool belongs to exactly one feature, and
+// no feature names one the program lacks.
+func TestEveryDoorBelongsToOneFeature(t *testing.T) {
+	doors := map[string][]string{}
 	for _, c := range commands() {
-		name := "caliper " + c.name
-		if len(owners[name]) != 1 {
-			t.Errorf("%q is in features %v, want exactly one", name, owners[name])
+		doors["commands"] = append(doors["commands"], "caliper "+c.name)
+		if c.tool != "" {
+			doors["tools"] = append(doors["tools"], toolName(c.name))
 		}
-		delete(owners, name)
 	}
-	for name, features := range owners {
-		t.Errorf("features %v name %q, which is no command", features, name)
+	for kind, names := range doors {
+		owners := map[string][]string{}
+		for _, ft := range readCatalogFile(t).Features {
+			for _, name := range ft.Surfaces[kind] {
+				owners[name] = append(owners[name], ft.ID)
+			}
+		}
+		for _, name := range names {
+			if len(owners[name]) != 1 {
+				t.Errorf("%q is in features %v, want exactly one", name, owners[name])
+			}
+			delete(owners, name)
+		}
+		for name, features := range owners {
+			t.Errorf("features %v name %q, which the program lacks", features, name)
+		}
 	}
 }

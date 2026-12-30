@@ -3,10 +3,14 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 // Version is set at build time.
@@ -19,13 +23,30 @@ const (
 	exitUsage  = 2
 )
 
-// command is one verb on the command line. The feature it belongs to is
-// declared in orrery.yaml, and a test holds the two together.
+// command is one verb. The feature it belongs to is declared in orrery.yaml,
+// and a test holds the two together.
 type command struct {
 	name    string
 	aliases []string
 	summary string
-	run     func(args []string, stdout, stderr io.Writer) int
+	// tool makes the verb an agent's tool too, named caliper_<verb>. It is
+	// what an agent reads to pick the tool: what it answers, and when to ask.
+	// Its arguments are the command's own flags and words.
+	tool string
+	run  func(c *call) int
+}
+
+// call is one run of a command, from a shell or from an agent.
+type call struct {
+	ctx            context.Context
+	verb           string
+	args           []string
+	stdout, stderr io.Writer
+	// agent says an agent's tool asked, so the answer names calls of tools.
+	agent bool
+	// describe is set to learn what the command takes. It is handed that in
+	// place of a run.
+	describe func(t *target)
 }
 
 func (c command) answers(word string) bool {
@@ -35,9 +56,15 @@ func (c command) answers(word string) bool {
 // commands are every verb, in the order help lists them.
 func commands() []command {
 	return []command{
-		{name: "hot", summary: "rank the modules that are big and change often", run: runHot},
+		{name: "hot", summary: "rank the modules that are big and change often", run: runHot,
+			tool: "Rank a repository's modules by heat, which is how many commits touched one times the lines it holds now. " +
+				"Ask it where work piles up, and what to look at first."},
 		{name: "shape", summary: "say how many modules a typical change touches", run: runShape},
-		{name: "ties", summary: "show files that change together with no link between them", run: runTies},
+		{name: "ties", summary: "say what a part ties together, and what a change to it can reach", run: runTies,
+			tool: "Say what a file, package, or directory ties together: what uses it, what it uses, which files change with it, " +
+				"and what a change to it can reach, with the tests behind that. Ask it before you change code. " +
+				"With no part, it lists the files that change together with no link between them."},
+		{name: "mcp", summary: "serve the agent tools on standard input and output (MCP)", run: runMCP},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},
 		{name: "version", aliases: []string{"-v", "--version"}, summary: "print the version", run: runVersion},
 	}
@@ -45,29 +72,32 @@ func commands() []command {
 
 // Main runs one command and answers its exit code.
 func Main(args []string, stdout, stderr io.Writer) int {
+	// Stopped by hand, a command still clears away what it wrote.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if len(args) == 0 {
-		return runHelp(nil, stdout, stderr)
+		args = []string{"help"}
 	}
 	for _, c := range commands() {
 		if c.answers(args[0]) {
-			return c.run(args[1:], stdout, stderr)
+			return c.run(&call{ctx: ctx, verb: c.name, args: args[1:], stdout: stdout, stderr: stderr})
 		}
 	}
 	fmt.Fprintf(stderr, "caliper: unknown command %q; run caliper help\n", args[0])
 	return exitUsage
 }
 
-func runHelp(_ []string, stdout, _ io.Writer) int {
+func runHelp(c *call) int {
 	var b strings.Builder
 	b.WriteString("Caliper maps how a repository's code depends on itself.\n\nUsage:\n")
-	for _, c := range commands() {
-		fmt.Fprintf(&b, "  caliper %-10s %s\n", c.name, c.summary)
+	for _, each := range commands() {
+		fmt.Fprintf(&b, "  caliper %-10s %s\n", each.name, each.summary)
 	}
-	fmt.Fprint(stdout, b.String())
+	fmt.Fprint(c.stdout, b.String())
 	return exitOK
 }
 
-func runVersion(_ []string, stdout, _ io.Writer) int {
-	fmt.Fprintln(stdout, "caliper", Version)
+func runVersion(c *call) int {
+	fmt.Fprintln(c.stdout, "caliper", Version)
 	return exitOK
 }

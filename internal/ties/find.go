@@ -31,15 +31,18 @@ type NotFound struct {
 func (e NotFound) Error() string {
 	near := make([]string, len(e.Near))
 	for i, id := range e.Near {
-		near[i] = id.String()
+		if near[i] = id.Label(); e.Several {
+			near[i] = id.String()
+		}
 	}
-	switch {
-	case e.Several:
+	if e.Several {
 		return fmt.Sprintf("%q names several parts; ask for one of %s", e.Name, strings.Join(near, ", "))
-	case len(near) > 0:
-		return fmt.Sprintf("no part is named %q; near it are %s", e.Name, strings.Join(near, ", "))
 	}
-	return fmt.Sprintf("no part is named %q; name a file or a directory by its path from the repository's root, or a package by its name", e.Name)
+	text := fmt.Sprintf("no part is named %q; name a file or directory by its path from the repository's root, or a package by its name", e.Name)
+	if len(near) > 0 {
+		text += ", such as " + strings.Join(near, ", ")
+	}
+	return text
 }
 
 // nearest is the most parts NotFound offers.

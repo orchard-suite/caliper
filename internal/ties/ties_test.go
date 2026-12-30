@@ -193,6 +193,25 @@ func TestTiesOfFilesWithNoWholePackage(t *testing.T) {
 	}
 }
 
+// An npm package may be a whole system, so its files stand for themselves. A
+// link that names only the package may mean any file in it.
+func TestTiesInsideAWidePackage(t *testing.T) {
+	m := drawn(t, `
+		in npm:web web/a.ts web/b.ts web/c.ts
+		in npm:tool tool/t.ts
+		web/b.ts -> web/a.ts
+		tool/t.ts -> npm:web
+	`)
+	got := ask(t, m, "web/a.ts")
+	want := "used by: tool/t.ts 1/0, web/b.ts 1/0\nuses: \nreach with 0 own tests: 1 tool/t.ts 0, 1 web/b.ts 0\n"
+	if told(got) != want || !got.Whole.IsZero() {
+		t.Errorf("got\n%s\nwant\n%s", told(got), want)
+	}
+	if got, want := told(ask(t, m, "web")), "used by: tool/t.ts 1/0\nuses: \nreach with 0 own tests: 1 tool/t.ts 0\n"; got != want {
+		t.Errorf("the package:\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestTiesSayWhatChangesTogether(t *testing.T) {
 	m := drawn(t, packages+`
 		together store/disk.go api/api.go

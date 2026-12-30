@@ -17,6 +17,12 @@ const labelLimit = 200
 // row from, which counts from one. When rows are left, its last line names
 // the call that reads on from the next one.
 func page(head string, rows []string, from int, more func(next int) string) string {
+	return cut(head, rows, from, answerLimit, true, more)
+}
+
+// cut is page under a limit of its own. With first set, the row it starts at
+// goes in however long it is, or the next call would be this one.
+func cut(head string, rows []string, from, limit int, first bool, more func(next int) string) string {
 	var b strings.Builder
 	b.WriteString(head)
 	for i := from; i <= len(rows); i++ {
@@ -25,9 +31,8 @@ func page(head string, rows []string, from int, more func(next int) string) stri
 		if i < len(rows) {
 			rest = "more: " + more(i+1) + "\n"
 		}
-		// A row goes in only when the line after it would fit too. The first
-		// always does, or the next call would be this one.
-		if i > from && b.Len()+len(row)+len(rest) > answerLimit {
+		// A row goes in only when the line after it would fit too.
+		if !(first && i == from) && b.Len()+len(row)+len(rest) > limit {
 			b.WriteString("more: " + more(i) + "\n")
 			break
 		}
