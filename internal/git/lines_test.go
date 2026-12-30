@@ -38,3 +38,33 @@ func TestLinesCountsEveryTextFile(t *testing.T) {
 		t.Errorf("lines = %v, want %v", got, want)
 	}
 }
+
+func TestContentsReadsOnlyTheFilesWanted(t *testing.T) {
+	t.Parallel()
+	r := gittest.New(t)
+	r.Write("b/last.ts", "two\nlines")
+	r.Write("a.ts", "")
+	r.Write("not.md", "left out")
+	commit := r.Commit("start")
+	r.Write("a.ts", "changed in the tree, and not committed")
+	repo, err := git.Open(context.Background(), r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	read := func(want func(string) bool) error {
+		return repo.Contents(context.Background(), commit, want, func(path string, text []byte) error {
+			got[path] = string(text)
+			return nil
+		})
+	}
+	if err := read(func(string) bool { return false }); err != nil || len(got) > 0 {
+		t.Errorf("wanting nothing read %v, %v", got, err)
+	}
+	if err := read(func(path string) bool { return strings.HasSuffix(path, ".ts") }); err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"a.ts": "", "b/last.ts": "two\nlines"}; !maps.Equal(got, want) {
+		t.Errorf("contents = %v, want %v", got, want)
+	}
+}

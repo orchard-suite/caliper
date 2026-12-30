@@ -37,6 +37,23 @@ func TestHotRanksARepositoryInAnyLanguage(t *testing.T) {
 	}
 }
 
+// Where a reader knows the language, a module is a package and goes by its
+// import path.
+func TestHotNamesGoPackages(t *testing.T) {
+	t.Parallel()
+	r := gittest.New(t)
+	r.Write("go.mod", "module example.com/acme/app\n")
+	r.Write("store/store.go", "package store\n\nimport \"os\"\n")
+	r.Write("store/schema.sql", "gleep\n")
+	r.Commit("start")
+	_, out, stderr := run("hot", "--repo", r.Dir)
+	for _, want := range []string{"3 modules", "  3  example.com/acme/app/store\n", "  1  store/\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("caliper hot lacks %q: %s\n%s", want, stderr, out)
+		}
+	}
+}
+
 // Each answer stays under the limit, and the calls the answers name read
 // every module once, even when someone commits between two of them.
 func TestHotNamesTheCallThatReadsMore(t *testing.T) {

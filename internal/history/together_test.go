@@ -98,10 +98,19 @@ func TestFilesThatOftenChangeTogetherArePairs(t *testing.T) {
 func TestAPairWithALinkIsLeftOut(t *testing.T) {
 	a, b := facts.File("a"), facts.File("b")
 	for name, tie := range map[string]func(*made){
-		"one file imports the other":      func(m *made) { m.link(a, facts.Imports, b) },
-		"the other imports the one":       func(m *made) { m.link(b, facts.Imports, a) },
-		"one is a copy of the other":      func(m *made) { m.link(a, facts.CopyOf, b) },
-		"their units import each other":   func(m *made) { m.link(m.unit("x", "a"), facts.Imports, m.unit("y", "b")) },
+		"one file imports the other":    func(m *made) { m.link(a, facts.Imports, b) },
+		"the other imports the one":     func(m *made) { m.link(b, facts.Imports, a) },
+		"one is a copy of the other":    func(m *made) { m.link(a, facts.CopyOf, b) },
+		"their units import each other": func(m *made) { m.link(m.unit("x", "a"), facts.Imports, m.unit("y", "b")) },
+		"a file near one imports the other's unit": func(m *made) {
+			m.unit("x", "a", "e")
+			m.link(facts.File("e"), facts.Imports, m.unit("y", "b"))
+		},
+		"a file near one imports one near the other": func(m *made) {
+			m.unit("x", "a", "e")
+			m.unit("y", "b", "f")
+			m.link(facts.File("e"), facts.Imports, facts.File("f"))
+		},
 		"a file reads the other's unit":   func(m *made) { m.link(a, facts.Reads, m.unit("y", "b")) },
 		"both are files of the same unit": func(m *made) { m.unit("x", "a", "b"); m.link(a, facts.Imports, facts.File("c")) },
 		"a symbol calls the other's": func(m *made) {
@@ -112,7 +121,7 @@ func TestAPairWithALinkIsLeftOut(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			m := newMap(t, "a", "b", "c", "d")
+			m := newMap(t, "a", "b", "c", "d", "e", "f")
 			m.change(5, touch("a", "b")...)
 			m.change(5, touch("c", "d")...)
 			hidden(t, m, pair("a", "b", 5, 5), pair("c", "d", 5, 5))

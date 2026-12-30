@@ -65,6 +65,14 @@ when the repository's `.mailmap` says so.
 
 The size reader counts the lines of each text file, in any language.
 
+The Go reader names every package of every module in the repository, the
+files in each, and what each file imports, tests included. A third-party
+package is a part too, and so is one of the standard library, under a
+toolchain of its own. It gives what `go list` knows, for every system and
+every build tag at once. It reads the committed files itself, so it needs no
+Go on the machine, fetches nothing, and checks no types. A program kept
+beside a package behind `//go:build ignore` is not part of that package.
+
 What git can answer again is cached in the clone's git directory, under
 `caliper/cache`. Deleting it changes no answer.
 

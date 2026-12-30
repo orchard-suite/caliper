@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -18,9 +19,52 @@ const textStart = 8000
 // that is not text has no lines and is left out. The files are read as git
 // writes them, so a large repository is never held in memory.
 func (r *Repo) Lines(ctx context.Context, commit string) (map[string]int, error) {
-	blobs, err := r.blobs(ctx, commit)
+	lines := map[string]int{}
+	every := func(string) bool { return true }
+	err := r.each(ctx, commit, every, func(path string, size int64, from *bufio.Reader) error {
+		start, err := from.Peek(int(min(size, textStart)))
+		if err != nil {
+			return err
+		}
+		text := bytes.IndexByte(start, 0) < 0
+		c := lineCounter{}
+		if _, err := io.CopyN(&c, from, size); err != nil {
+			return err
+		}
+		if text {
+			lines[path] = c.lines()
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
+	}
+	return lines, nil
+}
+
+// Contents hands each file at a commit whose path is wanted to a function,
+// in the order of their paths. One git answers them all, so thousands of
+// files cost little more than one. The text is the function's to keep.
+func (r *Repo) Contents(ctx context.Context, commit string, want func(path string) bool, each func(path string, text []byte) error) error {
+	return r.each(ctx, commit, want, func(path string, size int64, from *bufio.Reader) error {
+		text := make([]byte, size)
+		if _, err := io.ReadFull(from, text); err != nil {
+			return err
+		}
+		return each(path, text)
+	})
+}
+
+// each reads the wanted files of a commit in one run of cat-file. take must
+// read exactly size bytes.
+func (r *Repo) each(ctx context.Context, commit string, want func(path string) bool, take func(path string, size int64, from *bufio.Reader) error) error {
+	blobs, err := r.blobs(ctx, commit)
+	if err != nil {
+		return err
+	}
+	blobs = slices.DeleteFunc(blobs, func(b blob) bool { return !want(b.path) })
+	if len(blobs) == 0 {
+		return nil
 	}
 	var ask strings.Builder
 	for _, b := range blobs {
@@ -31,46 +75,38 @@ func (r *Repo) Lines(ctx context.Context, commit string) (map[string]int, error)
 		in.CloseWithError(pipe(ctx, []byte(ask.String()), in, r.args([]string{"cat-file", "--batch", "--buffer"})...))
 	}()
 	defer out.Close()
-	lines := map[string]int{}
 	from := bufio.NewReaderSize(out, 1<<16)
 	for _, b := range blobs {
-		n, text, err := countBlob(from, b.id)
-		if err != nil {
-			return nil, fmt.Errorf("git: reading %q: %w", b.path, err)
+		size, err := blobHead(from, b.id)
+		if err == nil {
+			err = take(b.path, size, from)
 		}
-		if text {
-			lines[b.path] = n
+		if err == nil {
+			_, err = from.Discard(1) // the newline after it
+		}
+		if err != nil {
+			return fmt.Errorf("git: reading %q: %w", b.path, err)
 		}
 	}
-	return lines, nil
+	return nil
 }
 
-// countBlob reads one answer of cat-file --batch: a line with the id, the
-// type, and the size, then that many bytes and a newline.
-func countBlob(from *bufio.Reader, id string) (lines int, text bool, err error) {
+// blobHead reads the line that starts one answer of cat-file --batch: the
+// id, the type, and the size, which is how many bytes come next.
+func blobHead(from *bufio.Reader, id string) (int64, error) {
 	head, err := from.ReadString('\n')
 	if err != nil {
-		return 0, false, err
+		return 0, err
 	}
 	words := strings.Fields(head)
 	if len(words) != 3 || words[0] != id || words[1] != "blob" {
-		return 0, false, fmt.Errorf("cat-file wrote %q", head)
+		return 0, fmt.Errorf("cat-file wrote %q", head)
 	}
 	size, err := strconv.ParseInt(words[2], 10, 64)
 	if err != nil {
-		return 0, false, fmt.Errorf("cat-file wrote %q", head)
+		return 0, fmt.Errorf("cat-file wrote %q", head)
 	}
-	start, err := from.Peek(int(min(size, textStart)))
-	if err != nil {
-		return 0, false, err
-	}
-	c := lineCounter{}
-	text = bytes.IndexByte(start, 0) < 0
-	if _, err := io.CopyN(&c, from, size); err != nil {
-		return 0, false, err
-	}
-	_, err = from.Discard(1)
-	return c.lines(), text, err
+	return size, nil
 }
 
 // lineCounter counts the lines written to it. A last line with no newline

@@ -12,7 +12,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/cli` | The commands, and the test that holds them to `orrery.yaml` |
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
-| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers |
+| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
@@ -35,6 +35,13 @@ meets first:
 - The map holds each commit as a change, never a count worked out from
   them. How often a file changed, who changed it, and which files change
   together are read from the changes by an engine.
+- A reader of a language joins `read.Code`, and every command then asks it.
+  It puts only files of its own language in its units.
+- A link is kept once, between the smallest parts its reader knows. An
+  engine works out what a unit uses from its files, through `Part.In`.
+- The Go reader is held to `go list` by a test, on made-up code and on
+  Caliper's own. It never runs Go itself: `go list` answers for one system
+  and one set of tags.
 - An engine takes a map and answers a value. It runs no git and prints
   nothing.
 - Which module a file is in is answered in one place, `history.Modules`.
