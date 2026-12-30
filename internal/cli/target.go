@@ -45,7 +45,8 @@ func (t *target) parse(fs *flag.FlagSet, args []string, most int) (code int, ok 
 	return exitOK, true
 }
 
-// read answers the map of the commit asked for.
+// read answers the map of the commit asked for: its code, in every language
+// Caliper reads, and the facts of the readers named.
 func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
 	ctx := context.Background()
 	c, err := read.Open(ctx, t.repo)
@@ -58,7 +59,7 @@ func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
 	if t.shallow, err = c.Shallow(); err != nil {
 		return nil, err
 	}
-	return c.At(ctx, t.commit, readers...)
+	return c.At(ctx, t.commit, append(readers, read.Code...)...)
 }
 
 // again is the call that reads the same commit once more, with more words

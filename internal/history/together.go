@@ -121,7 +121,8 @@ func worked(c facts.Change) []facts.ID {
 }
 
 // links are the ties a map holds that code or a plan makes, each between two
-// files, two units, or one of each.
+// files, two units, or one of each. A reader keeps a link once, between the
+// smallest parts it knows, so the units of its ends are joined here.
 type links struct {
 	m    *facts.Map
 	ends map[[2]facts.ID]bool
@@ -132,7 +133,11 @@ func linksOf(m *facts.Map) links {
 	for _, link := range m.Links() {
 		// That two files change together is the question, never its answer.
 		if link.Kind != facts.ChangesWith {
-			l.ends[[2]facts.ID{l.file(link.From), l.file(link.To)}] = true
+			for _, from := range l.reach(l.file(link.From)) {
+				for _, to := range l.reach(l.file(link.To)) {
+					l.ends[[2]facts.ID{from, to}] = true
+				}
+			}
 		}
 	}
 	return l
