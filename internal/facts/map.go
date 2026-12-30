@@ -162,6 +162,17 @@ func (m *Map) Links() []Link { return byName(m.links) }
 // Measures are every measure.
 func (m *Map) Measures() []Measure { return byName(m.measures) }
 
+// Tests are the files a reader said are tests.
+func (m *Map) Tests() map[ID]bool {
+	tests := map[ID]bool{}
+	for _, f := range m.measures {
+		if f.Kind == KindTest {
+			tests[f.Part] = true
+		}
+	}
+	return tests
+}
+
 // Findings are every finding.
 func (m *Map) Findings() []Finding { return byName(m.findings) }
 

@@ -136,6 +136,10 @@ const (
 	KindOrder = "order"
 )
 
+// KindTest is the measure that says a file is a test, always as 1. Only the
+// reader of a language writes it, since each language says it another way.
+const KindTest = "test"
+
 // Name is the part and the kind of measure.
 func (m Measure) Name() string { return join(m.Part.String(), escape(m.Kind, "")) }
 

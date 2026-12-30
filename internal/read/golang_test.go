@@ -21,7 +21,7 @@ import (
 )
 
 // goPackage is one package as this test compares it.
-type goPackage struct{ files, imports []string }
+type goPackage struct{ files, tests, imports []string }
 
 // listed answers a repository's packages as `go list` knows them, over the
 // modules, the systems, and the build tags given.
@@ -61,6 +61,9 @@ func listed(t *testing.T, r *gittest.Repo, modules, systems, tags []string) map[
 					for _, name := range slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles) {
 						have.files = append(have.files, path.Join(filepath.ToSlash(dir), name))
 					}
+					for _, name := range slices.Concat(p.TestGoFiles, p.XTestGoFiles) {
+						have.tests = append(have.tests, path.Join(filepath.ToSlash(dir), name))
+					}
 					have.imports = slices.Concat(have.imports, p.Imports, p.TestImports, p.XTestImports)
 					got[p.ImportPath] = have
 				}
@@ -74,13 +77,16 @@ func listed(t *testing.T, r *gittest.Repo, modules, systems, tags []string) map[
 // imports what its files do.
 func mapped(m *facts.Map) map[string]goPackage {
 	got := map[string]goPackage{}
-	in := map[facts.ID]string{}
+	in, tests := map[facts.ID]string{}, m.Tests()
 	for _, p := range m.Parts() {
 		if p.In.Toolchain() != goPackages {
 			continue
 		}
 		have := got[p.In.Path()]
 		have.files = append(have.files, p.ID.Path())
+		if tests[p.ID] {
+			have.tests = append(have.tests, p.ID.Path())
+		}
 		got[p.In.Path()] = have
 		in[p.ID] = p.In.Path()
 	}
@@ -101,8 +107,9 @@ func tidy(all map[string]goPackage) map[string]goPackage {
 			continue
 		}
 		slices.Sort(p.files)
+		slices.Sort(p.tests)
 		slices.Sort(p.imports)
-		all[name] = goPackage{slices.Compact(p.files), slices.Compact(p.imports)}
+		all[name] = goPackage{slices.Compact(p.files), slices.Compact(p.tests), slices.Compact(p.imports)}
 	}
 	return all
 }
@@ -112,7 +119,7 @@ func samePackages(t *testing.T, got, want map[string]goPackage) {
 	names := maps.Clone(got)
 	maps.Copy(names, want)
 	for _, name := range slices.Sorted(maps.Keys(names)) {
-		if g, w := got[name], want[name]; !slices.Equal(g.files, w.files) || !slices.Equal(g.imports, w.imports) {
+		if g, w := got[name], want[name]; !slices.Equal(g.files, w.files) || !slices.Equal(g.tests, w.tests) || !slices.Equal(g.imports, w.imports) {
 			t.Errorf("%s:\n got %v\nwant %v", name, g, w)
 		}
 	}

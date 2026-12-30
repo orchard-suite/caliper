@@ -23,8 +23,8 @@ const (
 	goStandard = "go-std"
 )
 
-// Go reads a Go repository's packages, the files in each, and what each file
-// imports, tests included. It gives what `go list ./...` knows of every
+// Go reads a Go repository's packages, the files in each, what each file
+// imports, and which files are tests. It gives what `go list ./...` knows of every
 // module in the repository, and a test holds it to that. It reads the
 // committed files itself and runs no Go: `go list` answers for one system
 // and one set of build tags, and needs a Go as new as the module asks for,
@@ -33,7 +33,7 @@ const (
 // A package is named by its import path. A package the repository uses and
 // does not hold belongs to no part. A file outside every module has no
 // import path, so it is left as git has it.
-var Go = Reader{Name: "go", Version: 1, Read: readGo}
+var Go = Reader{Name: "go", Version: 2, Read: readGo}
 
 func readGo(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
 	modules := goModules{}
@@ -86,6 +86,11 @@ func addGoPackage(m *facts.Map, modules goModules, unit facts.ID, files []goFile
 			}
 			if err := m.AddPart(facts.Part{ID: file, In: unit}); err != nil {
 				return err
+			}
+			if f.isTest() {
+				if err := m.AddMeasure(facts.Measure{Part: file, Kind: facts.KindTest, Value: 1, Reader: "go"}); err != nil {
+					return err
+				}
 			}
 		}
 		for _, imported := range f.imports {
