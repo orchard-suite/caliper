@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.11](https://github.com/orchard-suite/caliper/compare/v0.0.10...v0.0.11) (2026-12-30)
+
+### Features
+
+* **caliper:** read a working tree as it stands ([797079d](https://github.com/orchard-suite/caliper/commit/797079d34e054737b002bcb83cdbd1b2d5ec2fbc))
+* **caliper:** say what a change to a part can reach ([5b341f2](https://github.com/orchard-suite/caliper/commit/5b341f268e7bcfa87b8b7bef85e862ddab2cdef5))
+
 ## [0.0.10](https://github.com/orchard-suite/caliper/compare/v0.0.9...v0.0.10) (2026-12-30)
 
 ### Features
