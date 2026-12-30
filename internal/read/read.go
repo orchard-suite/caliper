@@ -16,8 +16,8 @@ import (
 )
 
 // Reader measures one kind of thing about a repository and never judges it.
-// What it answers must follow from the commit alone, since the answer is
-// cached under the commit: a reader of anything git does not hold, such as a
+// What it answers must follow from the commit, and from what Given says,
+// since the answer is cached under those: a reader of anything git does not hold, such as a
 // file a test run left in the tree, is not one of these, and its facts join
 // the map through Merge.
 type Reader struct {
@@ -25,6 +25,10 @@ type Reader struct {
 	// Version goes up when the reader would answer the same commit another
 	// way, so an answer an older one cached is never used.
 	Version int
+	// Given is what the answer follows from besides the commit, such as where
+	// the repository is hosted, and nil when that is nothing. It is part of
+	// what the answer is cached under.
+	Given func(ctx context.Context, repo *git.Repo) (string, error)
 	// Read answers the reader's own facts. They may name the repository and
 	// its files without adding them.
 	Read func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error)
@@ -73,7 +77,15 @@ func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*fact
 		return nil, err
 	}
 	for _, r := range readers {
-		got, err := cached(c, []string{"reader", r.Name, strconv.Itoa(r.Version), commit},
+		key := []string{"reader", r.Name, strconv.Itoa(r.Version), commit}
+		if r.Given != nil {
+			given, err := r.Given(ctx, c.repo)
+			if err != nil {
+				return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
+			}
+			key = append(key, given)
+		}
+		got, err := cached(c, key,
 			facts.Decode, (*facts.Map).Encode,
 			func() (*facts.Map, error) { return r.Read(ctx, c.repo, commit) })
 		if err != nil {

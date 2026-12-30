@@ -48,6 +48,13 @@ func (r *Repo) Boundary() (string, error) {
 	return string(text), err
 }
 
+// Origin is the address the clone was made from, as it was given, and
+// nothing when the clone has none.
+func (r *Repo) Origin(ctx context.Context) (string, error) {
+	out, err := r.git(ctx, nil, "config", "--default", "", "--get", "remote.origin.url")
+	return strings.TrimSpace(string(out)), err
+}
+
 // Commit answers the full id of the commit a revision names.
 func (r *Repo) Commit(ctx context.Context, rev string) (string, error) {
 	out, err := r.git(ctx, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", rev+"^{commit}")

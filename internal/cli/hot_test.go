@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -140,5 +142,25 @@ func TestQuoteWritesOneWordForAShell(t *testing.T) {
 		if got := quote(word); got != want {
 			t.Errorf("quote(%q) = %s, want %s", word, got, want)
 		}
+	}
+}
+
+// A Terraform root goes by its name in the catalog, and a company's list
+// that is named and not there is an error, never an order left out.
+func TestHotNamesTerraformRoots(t *testing.T) {
+	r := gittest.New(t)
+	r.Git("remote", "add", "origin", "https://github.com/acme/infra.git")
+	r.Write("network/main.tf", "terraform {\n  backend \"s3\" {}\n}\n")
+	r.Commit("start")
+	list := filepath.Join(t.TempDir(), "roots.yaml")
+	t.Setenv(rootsVar, list)
+	if code, _, stderr := run("hot", "--repo", r.Dir); code != exitFailed || !strings.Contains(stderr, "list of Terraform roots") {
+		t.Errorf("a list that is not there: %d, %s", code, stderr)
+	}
+	if err := os.WriteFile(list, []byte("- root: github/acme/infra/network\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, stderr := run("hot", "--repo", r.Dir); !strings.Contains(out, "  github/acme/infra/network\n") {
+		t.Errorf("caliper hot names no root: %s\n%s", stderr, out)
 	}
 }

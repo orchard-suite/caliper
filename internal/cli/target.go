@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -45,6 +46,10 @@ func (t *target) parse(fs *flag.FlagSet, args []string, most int) (code int, ok 
 	return exitOK, true
 }
 
+// rootsVar names the variable that says which file holds the company's list
+// of its Terraform roots, in the order it runs them.
+const rootsVar = "CALIPER_ROOTS"
+
 // read answers the map of the commit asked for: its code, in every language
 // Caliper reads, and the facts of the readers named.
 func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
@@ -59,7 +64,11 @@ func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
 	if t.shallow, err = c.Shallow(); err != nil {
 		return nil, err
 	}
-	return c.At(ctx, t.commit, append(readers, read.Code...)...)
+	m, err := c.At(ctx, t.commit, append(readers, read.Code...)...)
+	if err != nil {
+		return nil, err
+	}
+	return m, read.RootOrder(m, os.Getenv(rootsVar))
 }
 
 // again is the call that reads the same commit once more, with more words

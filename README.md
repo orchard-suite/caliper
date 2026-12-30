@@ -73,6 +73,34 @@ every build tag at once. It reads the committed files itself, so it needs no
 Go on the machine, fetches nothing, and checks no types. A program kept
 beside a package behind `//go:build ignore` is not part of that package.
 
+The Terraform reader names every root and every module, and the links their
+code declares: the modules a file calls, the providers it requires, and the
+roots whose state it reads. It parses with the library Terraform itself
+uses. It holds no sign-in and runs no plan, so a link only a plan can work
+out, such as a lookup by name, is not there.
+
+- A root is a folder that says where its state is kept, or that an
+  `infra.yaml` applies. It goes by its name in the Orrery catalog: the
+  service its `infra.yaml` names, such as `github/acme/infra/network`, or
+  else the repository's forge and path with the folder, read from the
+  clone's `origin`. A clone from no known forge names it by its folder.
+- A module of the repository is its folder, such as `./modules/tags`. Any
+  other is its address, however the code reaches it, with no version.
+- A state the code reads and no root here keeps is a part of its own. One
+  whose place the code works out from a variable is left to a plan.
+- Terraform that does not parse is a finding on its file, and the rest is
+  still read.
+
+A company that keeps a list of its roots, in the order it runs them, names
+the file in `CALIPER_ROOTS`, and each root on the map gets its place in that
+order. It is the list the infra tool reads, in YAML or JSON, alone or inside
+a larger file. Caliper keeps no list of its own.
+
+```yaml
+- root: github/acme/infra/network
+- root: github/acme/infra/apps/shop
+```
+
 What git can answer again is cached in the clone's git directory, under
 `caliper/cache`. Deleting it changes no answer.
 

@@ -127,8 +127,14 @@ type Measure struct {
 	Reader string  `json:"reader"`
 }
 
-// KindLines is the measure of how many lines a file holds.
-const KindLines = "lines"
+// The kinds of measure Caliper's own engines read.
+const (
+	// KindLines is how many lines a file holds.
+	KindLines = "lines"
+	// KindOrder is a Terraform root's place, from 1, in the order its company
+	// runs a change through its roots.
+	KindOrder = "order"
+)
 
 // Name is the part and the kind of measure.
 func (m Measure) Name() string { return join(m.Part.String(), escape(m.Kind, "")) }
