@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.8](https://github.com/orchard-suite/caliper/compare/v0.0.7...v0.0.8) (2026-12-30)
+
+### Features
+
+* **caliper:** read many files of a commit at once ([d3af009](https://github.com/orchard-suite/caliper/commit/d3af0099dee11c30e4d1ce66e704508f038cf630))
+* **caliper:** map a Go repository's packages ([af10103](https://github.com/orchard-suite/caliper/commit/af1010379cc2a2a06ca1512e9626e5088435ca08))
+
 ## [0.0.7](https://github.com/orchard-suite/caliper/compare/v0.0.6...v0.0.7) (2026-12-29)
 
 ### Features
