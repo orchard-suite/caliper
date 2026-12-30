@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.16](https://github.com/orchard-suite/caliper/compare/v0.0.15...v0.0.16) (2026-12-30)
+
+### Features
+
+* **caliper:** keep a repository's structure laws ([8725140](https://github.com/orchard-suite/caliper/commit/87251404bac72032e8e3c66e1ee2b18c929416a5))
+
 ## [0.0.15](https://github.com/orchard-suite/caliper/compare/v0.0.14...v0.0.15) (2026-12-30)
 
 ### Bug Fixes
