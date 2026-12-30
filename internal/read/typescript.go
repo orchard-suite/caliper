@@ -2,11 +2,9 @@ package read
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 
 	"github.com/orchard-suite/caliper/internal/facts"
-	"github.com/orchard-suite/caliper/internal/git"
 	"github.com/orchard-suite/caliper/internal/typescript"
 )
 
@@ -14,39 +12,40 @@ import (
 // the files in each, what each file imports, and which files are tests. It reads the text alone:
 // nothing is installed, built, or type checked.
 var TypeScript = Reader{Name: typescript.Name, Version: 1, Owns: typescript.Source,
-	Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
-		reading, files, err := typeScriptText(ctx, repo, commit, func(path string) bool {
-			return typescript.Source(path) || typescript.Config(path)
-		})
+	Read: func(ctx context.Context, from *Source, commit string) (*facts.Map, error) {
+		reading, files, err := typeScriptConfig(ctx, from, commit)
 		if err != nil {
 			return nil, err
+		}
+		found, err := parse(ctx, from, commit, typescript.Name, 1, typescript.Source, typescript.Imports)
+		if err != nil {
+			return nil, err
+		}
+		for file, names := range found {
+			reading.Found(file, names)
 		}
 		return reading.Map(files)
 	},
-	Draft: func(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error) {
-		reading, files, err := typeScriptText(ctx, repo, commit, typescript.Config)
+	Draft: func(ctx context.Context, from *Source, commit, file, name string) (*facts.Map, error) {
+		reading, files, err := typeScriptConfig(ctx, from, commit)
 		if err != nil {
 			return nil, err
 		}
-		// A name in JSON quotes is a string of the language too.
-		quoted, err := json.Marshal(name)
-		if err != nil {
-			return nil, err
-		}
-		reading.Add(file, slices.Concat([]byte("import "), quoted, []byte(";\n")))
+		reading.Found(file, []string{name})
 		return reading.Map(append(files, file))
 	}}
 
-// typeScriptText takes in the files wanted, and answers the paths of all.
-func typeScriptText(ctx context.Context, repo *git.Repo, commit string, want func(string) bool) (*typescript.Reading, []string, error) {
+// typeScriptConfig takes in the files that say where a name leads, and
+// answers the paths of all.
+func typeScriptConfig(ctx context.Context, from *Source, commit string) (*typescript.Reading, []string, error) {
 	reading := typescript.NewReading()
-	err := repo.Contents(ctx, commit, want, func(path string, text []byte) error {
-		reading.Add(path, text)
+	err := from.Contents(ctx, commit, typescript.Config, func(path string, text []byte) error {
+		reading.Config(path, text)
 		return nil
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	files, err := repo.Files(ctx, commit)
+	files, err := from.Files(ctx, commit)
 	return reading, slices.Clone(files), err
 }

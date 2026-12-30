@@ -4,10 +4,8 @@ import (
 	"maps"
 	"path"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/orchard-suite/caliper/internal/facts"
 )
@@ -51,42 +49,33 @@ func vendored(p string) bool {
 	return strings.HasPrefix(p, "node_modules/") || strings.Contains(p, "/node_modules/")
 }
 
-// Reading takes the files of one repository, one at a time, and reads them
-// side by side.
+// Reading holds what the files of one repository say.
 type Reading struct {
 	configs map[string][]byte
-	room    chan struct{} // one place for each processor
-	busy    sync.WaitGroup
-	lock    sync.Mutex
 	imports map[string][]string // by file
 }
 
 // NewReading starts one.
 func NewReading() *Reading {
-	return &Reading{configs: map[string][]byte{}, imports: map[string][]string{}, room: make(chan struct{}, runtime.GOMAXPROCS(0))}
+	return &Reading{configs: map[string][]byte{}, imports: map[string][]string{}}
 }
 
-// Add takes a file that Source or Config said yes to, and what it holds.
-func (r *Reading) Add(p string, text []byte) {
-	if !Source(p) {
-		r.configs[p] = text
-		return
-	}
-	r.room <- struct{}{}
-	r.busy.Go(func() {
-		defer func() { <-r.room }()
-		found := imports(string(text), !strings.HasSuffix(p, "ts"))
-		r.lock.Lock()
-		defer r.lock.Unlock()
-		r.imports[p] = found
-	})
+// Config takes a file that Config said yes to, and what it holds.
+func (r *Reading) Config(p string, text []byte) { r.configs[p] = text }
+
+// Found takes a file that Source said yes to, and the names it imports.
+func (r *Reading) Found(p string, names []string) { r.imports[p] = names }
+
+// Imports answers the names a file that Source said yes to imports. It
+// follows from the text and the end of the file's name.
+func Imports(p string, text []byte) []string {
+	return imports(string(text), !strings.HasSuffix(p, "ts"))
 }
 
-// Map answers the packages, the package each file added is in, what each
+// Map answers the packages, the package each file found is in, what each
 // imports, and which are tests. files are the paths of every file the repository holds, since an
 // import may name one of any kind; the map names them without adding them.
 func (r *Reading) Map(files []string) (*facts.Map, error) {
-	r.busy.Wait()
 	repo := newRepository(files, r.configs)
 	m := facts.New()
 	for _, dir := range sortedKeys(repo.packs) {

@@ -75,12 +75,13 @@ func (m *Map) AddLink(l Link) error {
 		return err
 	}
 	l = l.settled()
-	sources := append(slices.Clone(l.Sources), m.links[l.Name()].Sources...)
+	name := l.Name()
+	sources := append(slices.Clone(l.Sources), m.links[name].Sources...)
 	slices.SortFunc(sources, func(a, b Source) int {
 		return cmp.Or(cmp.Compare(a.Provenance, b.Provenance), cmp.Compare(a.Reader, b.Reader))
 	})
 	l.Sources = slices.Compact(sources)
-	m.links[l.Name()] = l
+	m.links[name] = l
 	return nil
 }
 

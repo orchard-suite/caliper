@@ -32,7 +32,9 @@ func (r *Repo) Git(args ...string) string {
 	r.t.Helper()
 	cmd := exec.Command("git", append([]string{
 		"-c", "user.name=a user", "-c", "user.email=user@example.com",
-		"-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.excludesFile=", "-c", "protocol.file.allow=always",
+		"-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.excludesFile=",
+		// Upkeep git starts on its own runs on after the test, in a directory that is going.
+		"-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "protocol.file.allow=always",
 	}, args...)...)
 	cmd.Dir = r.Dir
 	cmd.Env = git.Env()

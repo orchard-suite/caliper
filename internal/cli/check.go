@@ -67,6 +67,9 @@ func (t *target) start(c *read.Checkout, since string) (string, error) {
 	if since != "" {
 		return c.Commit(t.call.ctx, since)
 	}
+	if t.edited {
+		return t.head, nil
+	}
 	commit, err := c.Commit(t.call.ctx, t.commit+"^")
 	if err != nil {
 		return "", fmt.Errorf("this clone holds no commit before %s, so name the one the change starts from with since", t.name())
@@ -94,21 +97,37 @@ func (t *target) tried(c *read.Checkout, change whatif.Change) (string, []string
 
 // made answers for the change from a commit to what was read.
 func (t *target) made(c *read.Checkout, commit string) (string, []string, error) {
-	file, err := t.laws(c, t.commit)
+	m, err := t.effect(c, commit)
 	if err != nil {
 		return "", nil, err
+	}
+	return madeHead(t, commit, m.effect, m.laws, m.edited), effectRows(m.effect, inCode), nil
+}
+
+// change is one already made, and what it does.
+type change struct {
+	effect delta.Effect
+	laws   *laws.File // the ones it is judged by, and nil where there are none
+	edited bool       // it edits the laws
+}
+
+// effect works out what the change from a commit to what was read does.
+func (t *target) effect(c *read.Checkout, commit string) (*change, error) {
+	file, err := t.laws(c, t.commit)
+	if err != nil {
+		return nil, err
 	}
 	// A law file that was refused before the change judged nothing then.
 	old, err := t.laws(c, commit)
 	if err != nil && !errors.Is(err, errRefused) {
-		return "", nil, err
+		return nil, err
 	}
 	was, m, err := t.beside(c, commit, nil)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	e := delta.Effects(was.carried, delta.Tree{Map: was.m, Laws: old}, delta.Tree{Map: m, Laws: file})
-	return madeHead(t, commit, e, file, !file.Same(old)), effectRows(e, inCode), nil
+	return &change{e, file, !file.Same(old)}, nil
 }
 
 // triedHead says what was tried on paper, and what it comes to.
@@ -246,6 +265,11 @@ func grown(cycles delta.Cycles, how mood) (out []string) {
 	return out
 }
 
+// rulingText says who rules when the task cannot be done within a law.
+func rulingText(l laws.Law) string {
+	return fmt.Sprintf("If your task cannot be done within this law, leave the law as it is: stop, and ask %s, who rules on it.", l.Owner)
+}
+
 // effectRows are each law the change breaks, with its fix and every new
 // break, then the cycles, then what the change mends.
 func effectRows(e delta.Effect, how mood) []string {
@@ -264,6 +288,7 @@ func effectRows(e delta.Effect, how mood) []string {
 			title += fmt.Sprintf(", %d there already", n)
 		}
 		rows = append(append(rows, title), lawText(l.Law)...)
+		rows[len(rows)-1] += " " + rulingText(l.Law)
 		rows = append(rows, breakRows(l.New, len(l.New))...)
 		if how == onPaper {
 			rows = append(rows, breakRows(l.Standing, len(l.Standing))...)

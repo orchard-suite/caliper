@@ -6,14 +6,15 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"maps"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/mod/modfile"
 
 	"github.com/orchard-suite/caliper/internal/facts"
-	"github.com/orchard-suite/caliper/internal/git"
 )
 
 // The toolchains of a Go package. The standard library has its own, so it is
@@ -36,39 +37,41 @@ const (
 var Go = Reader{Name: "go", Version: 2, Read: readGo, Draft: draftGo,
 	Owns: func(p string) bool { return path.Ext(p) == ".go" && isGo(p) }}
 
-func draftGo(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error) {
+func draftGo(ctx context.Context, from *Source, commit, file, name string) (*facts.Map, error) {
 	modules, m := goModules{}, facts.New()
 	isModule := func(p string) bool { return path.Base(p) == "go.mod" && isGo(p) }
-	err := repo.Contents(ctx, commit, isModule, func(p string, text []byte) error {
+	err := from.Contents(ctx, commit, isModule, func(p string, text []byte) error {
 		modules[path.Dir(p)] = modfile.ModulePath(text)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	f, ok := parseGo(file, []byte("package paper\n\nimport "+strconv.Quote(name)+"\n"))
+	text := parseGo([]byte("package paper\n\nimport " + strconv.Quote(name) + "\n"))
 	unit, held := modules.unit(path.Dir(file))
-	if !ok || !held {
+	if !held {
 		return m, nil
 	}
-	return m, addGoPackage(m, modules, unit, []goFile{f})
+	return m, addGoPackage(m, modules, unit, []goFile{{file, text}})
 }
 
-func readGo(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
-	modules := goModules{}
-	dirs := map[string][]goFile{}
-	err := repo.Contents(ctx, commit, isGo, func(p string, text []byte) error {
-		dir, name := path.Split(p)
-		dir = path.Clean(dir)
-		if name == "go.mod" {
-			modules[dir] = modfile.ModulePath(text)
-		} else if f, ok := parseGo(p, text); ok {
-			dirs[dir] = append(dirs[dir], f)
+func readGo(ctx context.Context, from *Source, commit string) (*facts.Map, error) {
+	said, err := parse(ctx, from, commit, "go", 1, isGo, func(p string, text []byte) goText {
+		if path.Ext(p) == ".mod" {
+			return goText{Module: modfile.ModulePath(text)}
 		}
-		return nil
+		return parseGo(text)
 	})
 	if err != nil {
 		return nil, err
+	}
+	modules, dirs := goModules{}, map[string][]goFile{}
+	for _, p := range slices.Sorted(maps.Keys(said)) {
+		if dir := path.Dir(p); path.Base(p) == "go.mod" {
+			modules[dir] = said[p].Module
+		} else if said[p].Name != "" {
+			dirs[dir] = append(dirs[dir], goFile{p, said[p]})
+		}
 	}
 	m := facts.New()
 	for dir, files := range dirs {
@@ -112,7 +115,7 @@ func addGoPackage(m *facts.Map, modules goModules, unit facts.ID, files []goFile
 				}
 			}
 		}
-		for _, imported := range f.imports {
+		for _, imported := range f.Imports {
 			to := modules.imported(imported)
 			if err := m.AddPart(facts.Part{ID: to}); err != nil {
 				return err
@@ -159,39 +162,45 @@ func (g goModules) imported(importPath string) facts.ID {
 	return facts.Unit(goStandard, importPath)
 }
 
-// goFile is what the top of one Go file says.
+// goFile is one Go file, and what it says.
 type goFile struct {
-	path    string
-	name    string // of its package
-	imports []string
-	always  bool // no build tag decides whether it is built
-	never   bool // no build takes it
+	path string
+	goText
 }
 
-// parseGo reads a file down to the end of its imports. Its second answer is
-// false when the file names no package, so it is not Go code.
-func parseGo(p string, text []byte) (goFile, bool) {
+// goText is what the top of a Go file says, or what a go.mod does.
+type goText struct {
+	Module  string   `json:"module,omitzero"` // the path a go.mod gives
+	Name    string   `json:"name,omitzero"`   // of the file's package
+	Imports []string `json:"imports,omitzero"`
+	Always  bool     `json:"always,omitzero"` // no build tag decides whether it is built
+	Never   bool     `json:"never,omitzero"`  // no build takes it
+}
+
+// parseGo reads a file down to the end of its imports. It answers no name
+// when the file names no package, so it is not Go code.
+func parseGo(text []byte) goText {
 	// A file broken further down still says what it imports.
-	tree, _ := parser.ParseFile(token.NewFileSet(), p, text, parser.ImportsOnly|parser.ParseComments)
+	tree, _ := parser.ParseFile(token.NewFileSet(), "", text, parser.ImportsOnly|parser.ParseComments)
 	if tree == nil || tree.Name == nil || tree.Name.Name == "_" || tree.Name.Name == "" {
-		return goFile{}, false
+		return goText{}
 	}
-	f := goFile{path: p, name: tree.Name.Name}
+	f := goText{Name: tree.Name.Name}
 	for _, spec := range tree.Imports {
 		if to, err := strconv.Unquote(spec.Path.Value); err == nil && to != "" {
-			f.imports = append(f.imports, to)
+			f.Imports = append(f.Imports, to)
 		}
 	}
 	tags := buildTags(tree)
-	f.always = tags == nil
-	f.never = tags != nil && !canBe(tags, true) || f.name == "documentation"
-	return f, true
+	f.Always = tags == nil
+	f.Never = tags != nil && !canBe(tags, true) || f.Name == "documentation"
+	return f
 }
 
 // in says the file is part of the package its directory holds. A program
 // kept beside a package, to be run by hand, is not.
 func (f goFile) in(name string) bool {
-	return !f.never && (f.name == name || f.isTest() && f.name == name+"_test")
+	return !f.Never && (f.Name == name || f.isTest() && f.Name == name+"_test")
 }
 
 func (f goFile) isTest() bool { return strings.HasSuffix(f.path, "_test.go") }
@@ -201,14 +210,14 @@ func (f goFile) isTest() bool { return strings.HasSuffix(f.path, "_test.go") }
 func packageName(files []goFile) string {
 	name := ""
 	for _, f := range files {
-		if f.never {
+		if f.Never {
 			continue
 		}
-		n := f.name
+		n := f.Name
 		if f.isTest() {
 			n = strings.TrimSuffix(n, "_test")
 		}
-		if f.always {
+		if f.Always {
 			return n
 		}
 		if name == "" {

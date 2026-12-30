@@ -10,6 +10,10 @@ import (
 	"github.com/orchard-suite/caliper/internal/laws"
 )
 
+// ruling is what a fix says of a law the task cannot live with, where the
+// law file names nobody.
+const ruling = " If your task cannot be done within this law, leave the law as it is: stop, and ask the repository's owner, who rules on it."
+
 func check(t *testing.T, r *gittest.Repo, args ...string) string {
 	t.Helper()
 	code, out, stderr := run(append([]string{"check", "--repo", r.Dir}, args...)...)
@@ -28,8 +32,8 @@ func TestCheckSaysWhatAnImportWouldBreak(t *testing.T) {
 
 	says(t, check(t, r, "app/app.go", "--uses", "example.com/far"),
 		"app/app.go uses example.com/far (go).\nIt would break 2 of 3 laws: one-user, apart.\nIt would make no cycle.\n",
-		"one-user: 1 new break\n  Only the web may use the far package.\n  from the decision ADR-7\n  fix: Ask the web for it.\n  break: app/app.go -> example.com/far\n",
-		"apart: 1 new break\n", "  fix: Leave it out.\n")
+		"one-user: 1 new break\n  Only the web may use the far package.\n  from the decision ADR-7\n  fix: Ask the web for it."+ruling+"\n  break: app/app.go -> example.com/far\n",
+		"apart: 1 new break\n", "  fix: Leave it out."+ruling+"\n")
 	says(t, check(t, r, "web", "--uses", "example.com/far"), "It would break none of 3 laws")
 	says(t, check(t, r, "store/store.go", "--uses", "example.com/far"),
 		"breaks 1 law already", "the code has that import already", "one-user: 0 new breaks, 1 there already\n")
@@ -122,7 +126,7 @@ func TestCheckSaysWhatAChangeBroke(t *testing.T) {
 	edits := check(t, r)
 	says(t, edits, "The change from "+third[:12]+" to ", "(the working tree, with edits not committed)",
 		"It breaks 2 of 3 laws: one-user, apart.\n", "Note: 2 breaks were there before it",
-		"one-user: 2 new breaks, 1 there already\n  Only the web may use the far package.\n  from the decision ADR-7\n  fix: Ask the web for it.\n"+
+		"one-user: 2 new breaks, 1 there already\n  Only the web may use the far package.\n  from the decision ADR-7\n  fix: Ask the web for it."+ruling+"\n"+
 			"  break: app/app.go -> example.com/far\n  break: app/new.go -> example.com/far\napart: 2 new breaks\n")
 	for _, not := range []string{"store/store.go", "new_test.go", "edits the laws", "top-down"} {
 		if strings.Contains(edits, not) {

@@ -137,6 +137,9 @@ func (r *Repo) trace(ctx context.Context, tip, start string, files []string, vis
 	for _, path := range files {
 		end.tip[path] = true
 	}
+	if tip == start {
+		return end, nil
+	}
 	trails := map[string]trail{tip: end}
 	nodes, err := r.nodes(ctx, tip, start)
 	if err != nil {

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/orchard-suite/caliper/internal/facts"
-	"github.com/orchard-suite/caliper/internal/git"
 	"github.com/orchard-suite/caliper/internal/terraform"
 )
 
@@ -31,12 +30,12 @@ const (
 // requires, and the roots whose state it reads. What a root reads by looking
 // a thing up is known only to a plan: Plans adds that. It needs no sign-in
 // and runs nothing.
-var Terraform = Reader{Name: "terraform", Version: 2, Given: repositoryKey, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
-	code, err := terraformCode(ctx, repo, commit)
+var Terraform = Reader{Name: "terraform", Version: 2, Given: repositoryKey, Read: func(ctx context.Context, from *Source, commit string) (*facts.Map, error) {
+	code, err := terraformCode(ctx, from, commit)
 	if err != nil {
 		return nil, err
 	}
-	key, err := repositoryKey(ctx, repo)
+	key, err := repositoryKey(ctx, from)
 	if err != nil {
 		return nil, err
 	}
@@ -45,12 +44,12 @@ var Terraform = Reader{Name: "terraform", Version: 2, Given: repositoryKey, Read
 
 // draftTerraform takes a name as a module's source or as a provider's
 // address, which is two words where a module's in the registry is three.
-func draftTerraform(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error) {
-	code, err := terraformCode(ctx, repo, commit)
+func draftTerraform(ctx context.Context, from *Source, commit, file, name string) (*facts.Map, error) {
+	code, err := terraformCode(ctx, from, commit)
 	if err != nil {
 		return nil, err
 	}
-	key, err := repositoryKey(ctx, repo)
+	key, err := repositoryKey(ctx, from)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +80,8 @@ func draftTerraform(ctx context.Context, repo *git.Repo, commit, file, name stri
 
 // repositoryKey is the repository's name in the catalog. The commit does not
 // hold it, since a repository does not know where it is hosted.
-func repositoryKey(ctx context.Context, repo *git.Repo) (string, error) {
-	remote, err := repo.Origin(ctx)
+func repositoryKey(ctx context.Context, from *Source) (string, error) {
+	remote, err := from.Origin(ctx)
 	return terraform.RepositoryKey(remote), err
 }
 
@@ -95,11 +94,11 @@ type tfCode struct {
 	unread   map[string]int
 }
 
-func terraformCode(ctx context.Context, repo *git.Repo, commit string) (*tfCode, error) {
+func terraformCode(ctx context.Context, from *Source, commit string) (*tfCode, error) {
 	c := &tfCode{folders: map[string]terraform.Folder{}, unread: map[string]int{}}
 	files, projects := map[string]map[string][]byte{}, map[string][]byte{}
 	want := func(p string) bool { return terraform.IsOwn(p) || path.Base(p) == terraform.ProjectFile }
-	err := repo.Contents(ctx, commit, want, func(p string, text []byte) error {
+	err := from.Contents(ctx, commit, want, func(p string, text []byte) error {
 		if terraform.IsOwn(p) {
 			c.own = append(c.own, p)
 			if !terraform.IsCode(p) {

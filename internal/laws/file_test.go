@@ -55,6 +55,16 @@ func TestALawSaysWhatItNeedsTo(t *testing.T) {
 	}
 }
 
+// Who rules on the laws is said once, for all of them.
+func TestALawNamesWhoRulesOnIt(t *testing.T) {
+	for owner, want := range map[string]string{"": anOwner, "owner: the platform team\n": "the platform team"} {
+		f, err := Parse([]byte(owner + parts + good))
+		if err != nil || f.Laws[0].Owner != want {
+			t.Errorf("with %q the law is %+v's, %v; want %q", owner, f, err, want)
+		}
+	}
+}
+
 func TestAWrongLawIsRefused(t *testing.T) {
 	for _, c := range []struct{ name, text, want string }{
 		{"no source", parts + without("from", ""), `the law "one-store" has no source`},
@@ -75,6 +85,7 @@ func TestAWrongLawIsRefused(t *testing.T) {
 		{"no name", parts + strings.Replace(good, "- name: one-store\n ", "-", 1), "law 1 needs a name"},
 		{"one name twice", parts + good + good, "has the name of another law"},
 		{"an unknown key", parts + good + "  score: 7\n", "score is no key here"},
+		{"an owner of two lines", `owner: "one\ntwo"` + parts + good, "more than one line in owner"},
 		{"no law", "parts: { store: ./store }", "it holds no law"},
 		{"nothing", "", "it holds no law"},
 		{"two documents", parts + good + "---\nlaws: []\n", "more than one YAML document"},

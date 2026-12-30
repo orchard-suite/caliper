@@ -43,6 +43,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
 | `caliper check` | Says what a change breaks, or what an import would before anyone writes it |
 | `caliper laws` | Shows a repository's own structure laws, and what breaks each |
+| `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
@@ -145,6 +146,23 @@ caliper check web/cart.go --uses ./internal/service --instead-of ./internal/stor
 - `--instead-of` moves an import: the part stops using one thing and uses
   another. The answer then says which breaks and cycles would end, too.
 - It writes nothing and gates nothing: a law it would break is an answer.
+
+The plugin asks the same of each edit an agent makes, through a hook that runs
+`caliper hook` after every edit and shell command. When the edits not
+committed yet break a law, the agent reads the law's fix line beside the
+edit's own result, before it goes on.
+
+- Each break is told once to each agent. One that was mended and made again is
+  told again.
+- The fix line names who rules when the task cannot be done within the law,
+  and tells the agent to leave the law alone, stop, and ask them.
+- It says nothing when nothing is broken, or when the repository has no laws.
+  It never stops an edit.
+- A shell command is checked in the repository it was started in. One that
+  edits and commits at once leaves no edit to check.
+- It has one second. It parses only the files that changed since the last
+  tree it read: an edit in 550,000 lines of TypeScript takes about half a
+  second on a laptop with little else to do.
 
 `caliper laws` shows the laws a repository wrote for itself, and how its code
 stands against each, with the first breaks of every law. `caliper laws <law>`
@@ -291,6 +309,8 @@ law is data: the parts it names, what it means, where it comes from, and how
 to fix a break.
 
 ```yaml
+owner: the platform team
+
 parts:
   screens: ./web/...
   service: ./internal/service
@@ -311,6 +331,9 @@ laws:
     layers: [screens, service, store]
     fix: Pass what the lower layer needs as an argument.
 ```
+
+`owner` says who rules when a law and a task disagree, and each fix line names
+them. Left out, it is the repository's owner.
 
 `parts` gives each piece of the code a name, and a law speaks only those
 names. A part is one line or a list of them:
