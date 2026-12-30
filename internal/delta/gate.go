@@ -8,7 +8,8 @@ import (
 )
 
 // Gate is what a gate asks of a change: the breaks that were not on the tree
-// it lands on, and the laws with more breaks than they may have.
+// it lands on, the laws with more breaks than they may have, and the parts it
+// touched past its plan.
 type Gate struct {
 	// Laws is how the change stands against each law kept after it.
 	Laws []Held
@@ -16,6 +17,9 @@ type Gate struct {
 	// breaks the edit would hide. A change is judged by the law it met too, or
 	// it could pass any law by changing it.
 	Edited []Law
+	// Reach is how the change stands against its plan, and nil when it has
+	// none.
+	Reach *Reach
 }
 
 // Held is a law, and the most breaks of it a change may leave.
@@ -31,13 +35,17 @@ func (h Held) Over() bool { return len(h.New) == 0 && len(h.Breaks) > h.Limit }
 
 // Stops says the change may not land.
 func (g Gate) Stops() bool {
-	return len(g.Edited) > 0 || slices.ContainsFunc(g.Laws, func(h Held) bool { return len(h.New) > 0 || h.Over() })
+	return len(g.Edited) > 0 || g.Reach != nil && len(g.Reach.Past) > 0 || slices.ContainsFunc(g.Laws, func(h Held) bool { return len(h.New) > 0 || h.Over() })
 }
 
 // AtGate judges the change from the tree it lands on to another. carried is
-// the first tree's map, carried to the second.
-func AtGate(carried *facts.Carried, was, is Tree) Gate {
+// the first tree's map, carried to the second. plan is nil for a change that
+// has none.
+func AtGate(carried *facts.Carried, was, is Tree, plan *Plan) Gate {
 	var g Gate
+	if plan != nil {
+		g.Reach = reach(was.Map, is.Map, *plan)
+	}
 	ceilings := map[string]*int{}
 	if was.Laws != nil {
 		for _, l := range was.Laws.Laws {

@@ -38,7 +38,7 @@ type (
 		ID         string            `json:"id"`
 		Says       message           `json:"shortDescription"`
 		Fix        message           `json:"help"`
-		Properties map[string]string `json:"properties"`
+		Properties map[string]string `json:"properties,omitempty"`
 	}
 	message struct {
 		Text string `json:"text"`
@@ -88,8 +88,12 @@ const (
 // another way.
 const breakPrint = "caliperBreak/v1"
 
+// planRule names the rule a change past its plan breaks. No law can have the
+// name, since a law's holds no slash.
+const planRule = "caliper/plan"
+
 // Of writes the findings of a gate: each break that is new, old, or ended,
-// and each law over its ceiling. version is the version of Caliper.
+// each law over its ceiling, and each part past the plan. version is the version of Caliper.
 func Of(g delta.Gate, version string) ([]byte, error) {
 	r := run{Results: []result{}}
 	d := driver{Name: "Caliper", Version: version, URI: "https://github.com/orchard-suite/caliper", Rules: []rule{}}
@@ -123,6 +127,16 @@ func Of(g delta.Gate, version string) ([]byte, error) {
 	}
 	for _, l := range g.Edited {
 		add(l.Law, stops, added, " The change edits this law, and is judged by it as it stood.", l.New)
+	}
+	if g.Reach != nil {
+		says, fix := "A change touches only the parts its plan names.", "Take the change out of the part, or ask again with it named."
+		i := len(d.Rules)
+		d.Rules = append(d.Rules, rule{ID: planRule, Says: message{says}, Fix: message{fix}})
+		for _, p := range g.Reach.Past {
+			text := fmt.Sprintf("The change touches %s, which its plan does not name. Fix: %s", p.Name, fix)
+			r.Results = append(r.Results, result{planRule, i, stops, message{text}, []location{place(facts.File(p.Files[0]))},
+				map[string]string{breakPrint: planRule + "\t" + p.Name}, added})
+		}
 	}
 	r.Tool.Driver = d
 	var b bytes.Buffer

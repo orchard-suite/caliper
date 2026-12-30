@@ -42,7 +42,8 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
 | `caliper check` | Says what a change breaks, or what an import would before anyone writes it |
-| `caliper gate` | Stops a change that breaks a law anew, before it lands |
+| `caliper gate` | Stops a change that breaks a law anew or grew past its plan, before it lands |
+| `caliper plan` | Prints a plan of the parts a change will touch, for someone to agree to |
 | `caliper laws` | Shows a repository's own structure laws, and what breaks each |
 | `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
@@ -424,6 +425,47 @@ setting, which no commit can change:
 ```sh
 git config gpg.ssh.allowedSignersFile /etc/acme/allowed_signers
 ```
+
+## Hold a change to its plan
+
+An agreed plan says which parts a change may touch. When a change carries
+one, `caliper gate` stops it (exit 3) as soon as it touches any other part.
+
+`caliper plan` writes the plan down. Whoever agrees signs that text, and a
+commit of the change carries it. So the gate reads it from the clone alone,
+with no network and no sign-in, and it stays with the change through a
+rebase, a merge, and a squash that keeps its messages.
+
+```sh
+caliper plan --for SHOP-12 --part ./internal/store --part ./web/... > plan.txt
+ssh-keygen -Y sign -n caliper-plan -f ~/.ssh/id_ed25519 plan.txt
+git commit --allow-empty -m "chore: plan SHOP-12" -m "$(cat plan.txt plan.txt.sig)"
+```
+
+A change that is stopped has two ways on: take it out of those parts, or ask
+again. With no `--part`, the plan names just the parts the change touches that
+no plan of it names yet. Once that is signed too, the change may touch what
+either one names.
+
+```sh
+caliper plan --for SHOP-12 > more.txt
+```
+
+- A part is named as a [law](#write-a-law) names it. `./internal/store` is the
+  files right in that directory, and `./internal/...` is everything below it.
+  It may be a part nobody has written yet.
+- Every file counts, code or not. One in no package is in the part its
+  directory is, and the root is `.`. A file that moved touches the part it left
+  and the part it joined, and so does one that is gone the part it was in.
+- The gate reads the plan first, so a change is held to it in a repository
+  with no laws too.
+- A plan counts only when a signer in `gpg.ssh.allowedSignersFile` signed it,
+  in the namespace `caliper-plan`. Give the pipeline that setting as well. When
+  the list limits a key's `namespaces`, it must name that one. A plan nobody
+  allowed signed, or one edited since, stops the gate from judging (exit 1).
+- It is agreed to for one change. A plan that already landed names nothing
+  for another change that carries it.
+- A change with no plan is held to none, and the gate says so.
 
 ## What it holds to
 
