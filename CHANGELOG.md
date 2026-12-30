@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.21](https://github.com/orchard-suite/caliper/compare/v0.0.20...v0.0.21) (2026-12-30)
+
+### Features
+
+* **caliper:** stop a change that grew past its plan ([2c8638b](https://github.com/orchard-suite/caliper/commit/2c8638b084e930bd9dd499d9da92fc089b6a23ae))
+
 ## [0.0.20](https://github.com/orchard-suite/caliper/compare/v0.0.19...v0.0.20) (2026-12-30)
 
 ### Features
