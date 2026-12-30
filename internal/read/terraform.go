@@ -31,7 +31,7 @@ const (
 // requires, and the roots whose state it reads. What a root reads by looking
 // a thing up is known only to a plan: Plans adds that. It needs no sign-in
 // and runs nothing.
-var Terraform = Reader{Name: "terraform", Version: 1, Given: repositoryKey, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
+var Terraform = Reader{Name: "terraform", Version: 2, Given: repositoryKey, Read: func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
 	code, err := terraformCode(ctx, repo, commit)
 	if err != nil {
 		return nil, err

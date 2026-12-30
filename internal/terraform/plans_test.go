@@ -55,6 +55,7 @@ func TestRecordsSayWhichRootReadsWhich(t *testing.T) {
 		{"the same, with its record at hand", []Record{record(t, "a", "a", "01", `, "links": [{"state": {"account": "acmestate", "container": "prod", "key": "b"}}]`), record(t, "root/b", "b", "01", "")}, []string{"a > root/b"}},
 		{"a read of outputs", []Record{record(t, "a", "a", "01", fmt.Sprintf(remote, "b")), record(t, "root/b", "b", "01", "")}, []string{"a > root/b"}},
 		{"the same id", []Record{record(t, "a", "a", "01", id(reads, "1")), record(t, "b", "b", "01", id(makes, "1"))}, []string{"a > b"}},
+		{"a thing known by its id alone", []Record{record(t, "a", "a", "01", `, "reads": [{"type": "azurerm_dns_zone", "names": {"id": "/Subscriptions/0/Zone"}}]`), record(t, "b", "b", "01", `, "makes": [{"type": "azurerm_dns_zone", "names": {"id": "/subscriptions/0/zone"}}]`)}, []string{"a > b"}},
 		{"one name, two ids", []Record{record(t, "a", "a", "01", id(reads, "1")), record(t, "b", "b", "01", id(makes, "2"))}, nil},
 		{"the same name, in other letters", []Record{record(t, "a", "a", "01", id(reads, "")), record(t, "b", "b", "01", `, "makes": [{"type": "azuread_group", "names": {"display_name": "shop readers", "object_id": "2"}}]`)}, []string{"a > b"}},
 		{"the same name of another type", []Record{record(t, "a", "a", "01", id(reads, "")), record(t, "b", "b", "01", `, "makes": [{"type": "azurerm_subnet", "names": {"display_name": "Shop Readers"}}]`)}, nil},
