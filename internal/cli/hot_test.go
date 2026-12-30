@@ -154,7 +154,7 @@ func TestHotNamesTerraformRoots(t *testing.T) {
 	r.Commit("start")
 	list := filepath.Join(t.TempDir(), "roots.yaml")
 	t.Setenv(rootsVar, list)
-	if code, _, stderr := run("hot", "--repo", r.Dir); code != exitFailed || !strings.Contains(stderr, "list of Terraform roots") {
+	if code, _, stderr := run("hot", "--repo", r.Dir); code != exitFailed || !strings.Contains(stderr, rootsVar+": the list of Terraform roots") {
 		t.Errorf("a list that is not there: %d, %s", code, stderr)
 	}
 	if err := os.WriteFile(list, []byte("- root: github/acme/infra/network\n"), 0o644); err != nil {

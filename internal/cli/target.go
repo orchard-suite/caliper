@@ -68,7 +68,10 @@ func (t *target) read(readers ...read.Reader) (*facts.Map, error) {
 	if err != nil {
 		return nil, err
 	}
-	return m, read.RootOrder(m, os.Getenv(rootsVar))
+	if err := read.RootOrder(m, os.Getenv(rootsVar)); err != nil {
+		return nil, fmt.Errorf("%s: %w", rootsVar, err)
+	}
+	return m, nil
 }
 
 // again is the call that reads the same commit once more, with more words
