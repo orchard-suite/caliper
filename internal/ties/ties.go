@@ -1,6 +1,7 @@
 // Package ties is the engine that answers what one part of a repository
-// ties together: what uses it, what it uses, what changes with it, and what
-// a change to it can reach, with the tests behind that. It works on a map
+// ties together: what uses it, what it uses, what changes with it, which
+// laws bind it, and what a change to it can reach, with the tests behind
+// that. It works on a map
 // alone, runs no git, and prints nothing.
 package ties
 
@@ -11,6 +12,7 @@ import (
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/history"
+	"github.com/orchard-suite/caliper/internal/laws"
 )
 
 // Ties is what one part ties together. Every part named in it is a unit
@@ -31,6 +33,8 @@ type Ties struct {
 	// Changes are the pairs of files that often change together, one of them
 	// in the part and the other not.
 	Changes []Together
+	// Laws are the repository's own laws that bind the part.
+	Laws []laws.Bond
 	// OwnTests is how many of the files in Part, or in Whole, are tests.
 	OwnTests int
 	// Reach is what a change to the part can reach, nearest first.
@@ -66,8 +70,9 @@ type Reached struct {
 	OnlyTests bool
 }
 
-// Of answers what a part ties together.
-func Of(m *facts.Map, part Part) Ties {
+// Of answers what a part ties together. file is nil where the repository
+// keeps no laws.
+func Of(m *facts.Map, file *laws.File, part Part) Ties {
 	n := netOf(m)
 	t := Ties{Part: part}
 	start := n.start(part)
@@ -83,6 +88,14 @@ func Of(m *facts.Map, part Part) Ties {
 	t.UsedBy = n.usedBy(start)
 	t.Uses = n.usesOf(part, start)
 	t.Changes = changes(m, part)
+	if file != nil {
+		// A package is bound through its files, and one held elsewhere by name.
+		code := slices.Collect(maps.Keys(part.Files))
+		if len(code) == 0 {
+			code = []facts.ID{part.ID}
+		}
+		t.Laws = file.Bonds(m, code)
+	}
 	t.Reach = n.reach(start)
 	return t
 }

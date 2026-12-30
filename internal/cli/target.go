@@ -122,21 +122,27 @@ func (t *target) compare(rev string, readers ...read.Reader) (was *before, m *fa
 		if err != nil {
 			return err
 		}
-		was = &before{commit: commit}
-		// The two share nothing but the cache, so they are read at once.
-		then := make(chan error, 1)
-		go func() {
-			var err error
-			was.m, err = t.mapOf(c, commit, readers)
-			then <- err
-		}()
-		m, err = t.mapOf(c, t.commit, readers)
-		if err := errors.Join(<-then, err); err != nil {
-			return err
-		}
-		was.carried, err = c.Carry(t.call.ctx, was.m, commit, t.commit)
+		was, m, err = t.beside(c, commit, readers)
 		return err
 	})
+	return was, m, err
+}
+
+// beside reads what was asked for and another commit, from an open checkout.
+func (t *target) beside(c *read.Checkout, commit string, readers []read.Reader) (*before, *facts.Map, error) {
+	was := &before{commit: commit}
+	// The two share nothing but the cache, so they are read at once.
+	then := make(chan error, 1)
+	go func() {
+		var err error
+		was.m, err = t.mapOf(c, commit, readers)
+		then <- err
+	}()
+	m, err := t.mapOf(c, t.commit, readers)
+	if err := errors.Join(<-then, err); err != nil {
+		return nil, nil, err
+	}
+	was.carried, err = c.Carry(t.call.ctx, was.m, commit, t.commit)
 	return was, m, err
 }
 

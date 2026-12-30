@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -25,7 +27,7 @@ func TestCheckSaysWhatAnImportWouldBreak(t *testing.T) {
 	before := r.Git("status", "--porcelain")
 
 	says(t, check(t, r, "app/app.go", "--uses", "example.com/far"),
-		"app/app.go uses example.com/far (go).\nIt would break 2 of 3 laws.\nIt would make no cycle.\n",
+		"app/app.go uses example.com/far (go).\nIt would break 2 of 3 laws: one-user, apart.\nIt would make no cycle.\n",
 		"one-user: 1 new break\n  Only the web may use the far package.\n  from the decision ADR-7\n  fix: Ask the web for it.\n  break: app/app.go -> example.com/far\n",
 		"apart: 1 new break\n", "  fix: Leave it out.\n")
 	says(t, check(t, r, "web", "--uses", "example.com/far"), "It would break none of 3 laws")
@@ -60,6 +62,7 @@ func TestCheckSaysWhatAnImportWouldBreak(t *testing.T) {
 	}{
 		{[]string{"app"}, exitUsage, "with uses"},
 		{[]string{"--uses", "fmt"}, exitUsage, "name the part"},
+		{[]string{"app", "--uses", "fmt", "--since", "HEAD"}, exitUsage, "since is of a change already made"},
 		{[]string{"nowhere", "--uses", "fmt"}, exitFailed, "named by its whole path"},
 		{[]string{"app", "--uses", "."}, exitFailed, "holds many parts"},
 		{[]string{"app", "--uses", "app"}, exitFailed, "uses itself with no import"},
@@ -97,4 +100,102 @@ func TestLawsNamesALawThatCannotFail(t *testing.T) {
 `)
 	_, out, _ := run("laws", "--repo", r.Dir)
 	says(t, out, "1 cannot fail.", "loose: cannot fail\n", "  note: it did not notice caliper-on-paper/a-file-nobody-has -> example.com/far, tried on paper\n")
+}
+
+// A change already made is asked of with no import to name: the edits of a
+// working tree, a commit, or everything since one.
+func TestCheckSaysWhatAChangeBroke(t *testing.T) {
+	t.Parallel()
+	r, first, second := acme(t)
+	says(t, check(t, r), "The change from "+first[:12]+" to "+second[:12]+".\n", "no laws to break", "It makes or grows 1 cycle.\n", "new cycle of 2: ")
+	r.Write(laws.Path, acmeLaws)
+	third := r.Commit("laws")
+
+	// The laws came after the code, so what breaks them is no fault of the change.
+	says(t, check(t, r), "The change from "+second[:12], "It breaks none of 3 laws anew.\nIt makes no cycle.\n",
+		"Note: 2 breaks were there before it", "Note: the change edits the laws")
+
+	// Edits that break a law beside an old break, with nothing committed.
+	r.Write("app/app.go", goFile("app", module+"store", module+"web", "example.com/far"))
+	r.Write("app/new.go", goFile("app", "example.com/far"))
+	r.Write("app/new_test.go", goFile("app", "example.com/far"))
+	edits := check(t, r)
+	says(t, edits, "The change from "+third[:12]+" to ", "(the working tree, with edits not committed)",
+		"It breaks 2 of 3 laws: one-user, apart.\n", "Note: 2 breaks were there before it",
+		"one-user: 2 new breaks, 1 there already\n  Only the web may use the far package.\n  from the decision ADR-7\n  fix: Ask the web for it.\n"+
+			"  break: app/app.go -> example.com/far\n  break: app/new.go -> example.com/far\napart: 2 new breaks\n")
+	for _, not := range []string{"store/store.go", "new_test.go", "edits the laws", "top-down"} {
+		if strings.Contains(edits, not) {
+			t.Errorf("the answer names %s, which the change did not break:\n%s", not, edits)
+		}
+	}
+	got, ok := callTool(t, agent(t), "caliper_check", map[string]any{"repo": r.Dir, "part": "", "uses": "", "since": ""})
+	if !ok || got != edits {
+		t.Errorf("caliper_check says\n%s\nand its command\n%s", got, edits)
+	}
+
+	// Committed, it is the same change, and a later one does not make it again.
+	r.Commit("break")
+	says(t, check(t, r), "It breaks 2 of 3 laws")
+	r.Write("web/web.go", goFile("web", module+"store", "fmt"))
+	says(t, check(t, r), "It breaks none of 3 laws anew.", "Note: 6 breaks were there before it")
+	says(t, check(t, r, "--since", third), "It breaks 2 of 3 laws")
+
+	// A fix beside a new break hides neither.
+	r.Write("store/store.go", goFile("store"))
+	r.Write("app/third.go", goFile("app", "example.com/far"))
+	says(t, check(t, r), "one-user: 1 new break, 2 there already\n", "  break: app/third.go -> ", "one-user: 1 break ended\n", "top-down: 1 break ended\n", "a cycle ended: 2: ")
+
+	code, _, stderr := run("check", "--repo", r.Dir, "--at", first)
+	if code != exitFailed || !strings.Contains(stderr, "with since") {
+		t.Errorf("a first commit answers %d %q", code, stderr)
+	}
+}
+
+// Every new break is named, however many, and each page reads on.
+func TestCheckNamesEveryNewBreak(t *testing.T) {
+	t.Parallel()
+	r, _, _ := acme(t)
+	r.Write(laws.Path, acmeLaws)
+	r.Commit("laws")
+	const many = 90
+	for i := range many {
+		r.Write(fmt.Sprintf("app/a%02d.go", i), goFile("app", "example.com/far"))
+	}
+	s := agent(t)
+	named, args := map[string]bool{}, json.RawMessage(fmt.Sprintf(`{"repo":%q}`, r.Dir))
+	for calls := 1; args != nil; calls++ {
+		out, ok := callTool(t, s, "caliper_check", args)
+		if !ok || len(out) > answerLimit || calls > 10 {
+			t.Fatalf("call %d answers %d bytes: %s", calls, len(out), out)
+		}
+		args = nil
+		for line := range strings.Lines(out) {
+			if strings.HasPrefix(line, "  break: ") {
+				named[line] = true
+			}
+			if next, found := strings.CutPrefix(line, "more: caliper_check "); found {
+				args = json.RawMessage(next)
+			}
+		}
+	}
+	if len(named) != many {
+		t.Errorf("%d breaks are named, of %d", len(named), many)
+	}
+}
+
+func TestCheckJudgesAChangeToTheLawsThemselves(t *testing.T) {
+	t.Parallel()
+	r, _, _ := acme(t)
+	r.Write(laws.Path, "laws: nonsense\n")
+	r.Commit("a law file nobody can read")
+	r.Write(laws.Path, acmeLaws)
+	says(t, check(t, r), "It breaks none of 3 laws anew.", "the change edits the laws")
+	r.Commit("laws")
+	r.Write(laws.Path, "# the same laws\n"+acmeLaws)
+	if out := check(t, r); strings.Contains(out, "edits the laws") {
+		t.Errorf("a comment is no change of the laws:\n%s", out)
+	}
+	r.Git("rm", "-q", "-f", laws.Path)
+	says(t, check(t, r), "no laws to break", "Note: the change takes laws/caliper.yaml away")
 }

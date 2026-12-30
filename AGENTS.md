@@ -11,10 +11,10 @@ installed on machines, not a member. `README.md` says what it does today.
 | `cmd/caliper` | The program's entry point |
 | `internal/cli` | The commands, the server of agent tools over them, and the test that holds them to `orrery.yaml` |
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
-| `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, and what a change to it reaches |
+| `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, which laws bind it, and what a change to it reaches |
 | `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
-| `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, and the same for two layouts |
-| `internal/laws` | The law engine: reads the law file, and says which links break each law. It also proves each law can fail, by breaking it on paper |
+| `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, the same for two layouts, and what a change does to each law |
+| `internal/laws` | The law engine: reads the law file, and says which links break each law and which laws bind a part. It also proves each law can fail, by breaking it on paper |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
@@ -51,7 +51,10 @@ meets first:
   (`Reader.Draft`), for a file that may not be written yet. A test writes the
   same import for real and holds the two answers equal.
 - A break is one link, named by its law and the link's own name, so breaks
-  of two commits compare after `read.Carry` as facts do.
+  of two commits compare by name, in `delta.Effects` alone. It judges the
+  older tree under the names its files had then, never the carried map: a
+  file that moves into a law's reach breaks that law anew. A check on paper
+  and one of a change already made both ask it.
 - A name in the map never holds a line number. A renamed file keeps its
   facts through `read.Carry`, so compare two commits only after it.
 - A reader whose answer follows from the commit alone is a `read.Reader`,

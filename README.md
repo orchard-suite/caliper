@@ -41,7 +41,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
-| `caliper check` | Says what an import would break, before anyone writes it |
+| `caliper check` | Says what a change breaks, or what an import would before anyone writes it |
 | `caliper laws` | Shows a repository's own structure laws, and what breaks each |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
@@ -79,7 +79,7 @@ big.
 
 `caliper ties <part>` is the question to ask before a change. A part is a
 file or a directory, named by its path from the repository's root, or a
-package, named as its language names it. The answer has four sections:
+package, named as its language names it. The answer has five sections:
 
 - `used-by`: the parts that use it, with how many of their files do, and
   how many of those are tests. A link no file makes, such as one a plan
@@ -87,6 +87,10 @@ package, named as its language names it. The answer has four sections:
 - `uses`: the parts it uses, the repository's own first.
 - `changes`: the files outside it that often change with it, the ones no
   link explains first.
+- `laws`: the repository's own laws that bind it. A law limits `its uses`,
+  `its users`, or `both`. The laws that name it come first, and then the
+  ones that keep all other code from something. A repository with no laws has
+  no such section.
 - `reach`: every part a change to it can reach, by how many links away it
   is, with the test files behind each. A test passes nothing on, so a
   package that only tests with the part does not pull in what uses that
@@ -107,6 +111,22 @@ link joins the two files or the packages they are in, or when they are in
 one package. Links come from the readers of each language. Until one reads
 yours, every pair is listed, and the answer says so. The count means the
 same at every commit, so `--at` compares a repository with its own past.
+
+`caliper check` says which laws a change breaks. It names each new break, with
+the law's fix, and each cycle the change made or grew.
+
+```sh
+caliper check                  # your edits, or the last commit when there are none
+caliper check --since main     # everything since a commit
+caliper check --at 1a2b3c4     # one commit
+```
+
+- A break that was there before the change is counted and not listed;
+  `caliper laws` lists it. A renamed file keeps its breaks. One that moves to
+  where a law forbids what it uses breaks that law anew.
+- The change is judged by the laws as they now stand. When it edits them, the
+  answer says so.
+- It gates nothing: a broken law is an answer, and exits 0.
 
 `caliper check <part> --uses <name>` tries an import on paper, before anyone
 writes it. It names each law the import would break, with the law's fix, and

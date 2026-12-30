@@ -127,17 +127,15 @@ features:
   status: released
   since: 0.0.7
   doc: caliper/domains-and-features#change-coupling
-# A change tried on paper. Its door is the check of an import nobody has
-# written yet. caliper laws uses it too, to prove that each law can fail.
+# A change tried on paper. caliper check asks it of an import nobody has
+# written yet, and caliper laws breaks each law on paper to prove it can fail.
+# Both commands are under features of their own.
 - id: what-if
   title: What if
   domain: structure
   status: released
   since: 0.0.17
   doc: caliper/domains-and-features#what-if
-  surfaces:
-    commands: [caliper check]
-    tools: [caliper_check]
 # Its door is the file itself, laws/caliper.yaml in the repository it is
 # about, which the catalog has no kind of surface for. The command shows it.
 - id: law-file
@@ -148,6 +146,15 @@ features:
   doc: caliper/domains-and-features#law-file
   surfaces:
     commands: [caliper laws]
+- id: check
+  title: Check
+  domain: laws
+  status: released
+  since: 0.0.18
+  doc: caliper/domains-and-features#check
+  surfaces:
+    commands: [caliper check]
+    tools: [caliper_check]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help
