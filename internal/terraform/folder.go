@@ -1,5 +1,5 @@
 // Package terraform reads what Terraform code declares: the modules it calls,
-// the providers it requires, the state it keeps, and the state it reads. It
+// the providers it uses, the state it keeps, and the state it reads. It
 // parses with the library Terraform itself uses, evaluates nothing but plain
 // values, and runs neither Terraform nor a plan.
 package terraform
@@ -75,11 +75,16 @@ type reading struct {
 	modules   map[string]declared[string]
 	providers map[string]declared[string]
 	reads     map[string]declared[State]
+	// implied is the first file to use each provider, by its local name.
+	implied map[string]string
 }
 
 var fileSchema = &hcl.BodySchema{Blocks: []hcl.BlockHeaderSchema{
 	{Type: "terraform"},
 	{Type: "module", LabelNames: []string{"name"}},
+	{Type: "provider", LabelNames: []string{"name"}},
+	{Type: "resource", LabelNames: []string{"type", "name"}},
+	{Type: "ephemeral", LabelNames: []string{"type", "name"}},
 	{Type: "data", LabelNames: []string{"type", "name"}},
 }}
 
@@ -93,7 +98,7 @@ var terraformSchema = &hcl.BodySchema{Blocks: []hcl.BlockHeaderSchema{
 // does not parse gives what could be read of it, and is counted as unread.
 func Read(dir string, files map[string][]byte) Folder {
 	f := Folder{Dir: dir, Files: slices.Sorted(maps.Keys(files)), Unread: map[string]int{}}
-	r := reading{folder: &f, modules: map[string]declared[string]{}, providers: map[string]declared[string]{}, reads: map[string]declared[State]{}}
+	r := reading{folder: &f, modules: map[string]declared[string]{}, providers: map[string]declared[string]{}, reads: map[string]declared[State]{}, implied: map[string]string{}}
 	inOrder := slices.Clone(f.Files)
 	slices.SortStableFunc(inOrder, func(a, b string) int { return rank(a) - rank(b) })
 	for _, name := range inOrder {
@@ -102,6 +107,13 @@ func Read(dir string, files map[string][]byte) Folder {
 	}
 	for _, d := range r.modules {
 		f.Modules = append(f.Modules, Use{d.file, d.value})
+	}
+	// Terraform takes a provider the code uses and never names in
+	// required_providers to be HashiCorp's.
+	for name, file := range r.implied {
+		if _, named := r.providers[name]; !named {
+			r.providers[name] = declared[string]{file, Provider(name, "")}
+		}
 	}
 	for _, d := range r.providers {
 		f.Providers = append(f.Providers, Use{d.file, d.value})
@@ -150,12 +162,38 @@ func (r *reading) read(name string, text []byte) {
 			r.settings(b.Body)
 		case "module":
 			r.module(b.Labels[0], b.Body)
+		case "provider":
+			r.uses(b.Labels[0])
+		case "resource", "ephemeral":
+			r.uses(providerOf(b))
 		case "data":
+			r.uses(providerOf(b))
 			if b.Labels[0] == "terraform_remote_state" {
 				r.remoteState(b.Labels[1], b.Body)
 			}
 		}
 	}
+}
+
+// uses notes the first file to use a provider. The one named terraform is
+// built into Terraform.
+func (r *reading) uses(provider string) {
+	if _, seen := r.implied[provider]; !seen && provider != "terraform" {
+		r.implied[provider] = r.file
+	}
+}
+
+// providerOf is the local name of the provider a block is of: the one it
+// names, or else the first word of its type.
+func providerOf(b *hcl.Block) string {
+	content, _, _ := b.Body.PartialContent(&hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "provider"}}})
+	if a, given := content.Attributes["provider"]; given {
+		if t, diags := hcl.AbsTraversalForExpr(a.Expr); !diags.HasErrors() {
+			return t.RootName()
+		}
+	}
+	name, _, _ := strings.Cut(b.Labels[0], "_")
+	return name
 }
 
 func (r *reading) module(name string, body hcl.Body) {

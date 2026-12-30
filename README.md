@@ -144,7 +144,7 @@ Go on the machine, fetches nothing, and checks no types. A program kept
 beside a package behind `//go:build ignore` is not part of that package.
 
 The Terraform reader names every root and every module, and the links their
-code declares: the modules a file calls, the providers it requires, and the
+code declares: the modules a file calls, the providers it uses, and the
 roots whose state it reads. It parses with the library Terraform itself
 uses. It holds no sign-in and runs no plan. A link only a plan can work out,
 such as a lookup by name, is the plans reader's.
@@ -158,6 +158,8 @@ such as a lookup by name, is the plans reader's.
   other is its address, however the code reaches it, with no version.
 - A state the code reads and no root here keeps is a part of its own. One
   whose place the code works out from a variable is left to a plan.
+- A provider the code uses and never requires is one of HashiCorp's, as it is
+  to Terraform.
 - Terraform that does not parse is a finding on its file, and the rest is
   still read.
 

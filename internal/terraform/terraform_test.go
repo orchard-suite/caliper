@@ -66,6 +66,20 @@ func TestStateIsNamedByWhatFindsIt(t *testing.T) {
 	}
 }
 
+func TestAProviderIsUsedWhetherOrNotItIsRequired(t *testing.T) {
+	f := Read("live", map[string][]byte{
+		"live/a.tf": []byte("data \"dns_a_record_set\" \"x\" {}\ndata \"terraform_remote_state\" \"x\" {}\nresource \"terraform_data\" \"x\" {}\n" +
+			"resource \"shop_cart\" \"x\" {}\nresource \"google_thing\" \"x\" {\n  provider = beta.north\n}\n"),
+		"live/b.tf":      []byte("terraform {\n  required_providers {\n    shop = { source = \"acme/shop\" }\n  }\n}\nprovider \"http\" {}\n"),
+		"live/c.tf.json": []byte(`{"resource": {"tls_key": {"x": {}}, "google_other": {"x": {"provider": "beta.south"}}}}`),
+	})
+	slices.SortFunc(f.Providers, func(a, b Use) int { return strings.Compare(a.Name, b.Name) })
+	want := []Use{{"live/b.tf", "acme/shop"}, {"live/a.tf", "hashicorp/beta"}, {"live/a.tf", "hashicorp/dns"}, {"live/b.tf", "hashicorp/http"}, {"live/c.tf.json", "hashicorp/tls"}}
+	if !slices.Equal(f.Providers, want) {
+		t.Errorf("providers are %v, want %v", f.Providers, want)
+	}
+}
+
 func TestAnOverrideFileWins(t *testing.T) {
 	f := Read("live", map[string][]byte{
 		"live/a_override.tf": []byte("module \"net\" {\n  source = \"./new\"\n}\n"),
