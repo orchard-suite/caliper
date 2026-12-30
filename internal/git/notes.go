@@ -51,3 +51,9 @@ func (r *Repo) Tree(ctx context.Context, commit string) (string, error) {
 	out, err := r.git(ctx, nil, "rev-parse", "--verify", "--quiet", "--end-of-options", commit+"^{tree}")
 	return strings.TrimSpace(string(out)), err
 }
+
+// MergeBase is the last commit two others share.
+func (r *Repo) MergeBase(ctx context.Context, a, b string) (string, error) {
+	out, err := r.git(ctx, nil, "merge-base", a, b)
+	return strings.TrimSpace(string(out)), err
+}

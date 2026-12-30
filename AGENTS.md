@@ -15,6 +15,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
 | `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, the same for two layouts, and what a change does to each law |
 | `internal/laws` | The law engine: reads the law file, and says which links break each law and which laws bind a part. It also proves each law can fail, by breaking it on paper |
+| `internal/sarif` | Writes what the gate found in SARIF, the standard format for findings |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
@@ -55,6 +56,14 @@ meets first:
   older tree under the names its files had then, never the carried map: a
   file that moves into a law's reach breaks that law anew. A check on paper
   and one of a change already made both ask it.
+- The gate judges a change by the tree it lands on (`Checkout.LandsOn`), and
+  `delta.AtGate` alone says what stops it. It fails closed: what it cannot
+  read or trust is an error, never a pass. It asks for a `Guarded` checkout,
+  so a kept note counts only when an allowed signer signed it.
+- A change is judged by the laws it met and by its own (`File.Joined`), so an
+  edit to a law passes nothing in the change that makes it.
+- Exit code 3 is the gate's alone. Every other command answers a break and
+  exits 0.
 - A name in the map never holds a line number. A renamed file keeps its
   facts through `read.Carry`, so compare two commits only after it.
 - A reader whose answer follows from the commit alone is a `read.Reader`,

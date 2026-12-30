@@ -210,8 +210,8 @@ func (c *Checkout) Keep(ctx context.Context, m *facts.Map, folder string) (text 
 }
 
 // kept answers the facts kept with the last landing at or before a commit,
-// and nil when none was kept. Whose key signed them is for a gate to ask,
-// which knows whom to trust; this only holds a note to the commit it is on.
+// and nil when none was kept. It holds a note to the commit it is on, and a
+// guarded checkout asks who signed it too.
 func (c *Checkout) kept(ctx context.Context, commit string) (*facts.Map, error) {
 	note, err := c.repo.NearestNote(ctx, KeptRef, commit)
 	if err != nil || note == nil {
@@ -221,6 +221,11 @@ func (c *Checkout) kept(ctx context.Context, commit string) (*facts.Map, error) 
 		return fmt.Errorf("the map kept in %s on %.12s: %w", KeptRef, note.Commit, err)
 	}
 	text, _, _ := strings.Cut(string(note.Text), signature)
+	if c.guarded {
+		if err := c.repo.Signed(ctx, []byte(text), note.Text[len(text):], KeptRef); err != nil {
+			return nil, bad(err)
+		}
+	}
 	head, rest, _ := strings.Cut(text, "\n")
 	line, body, _ := strings.Cut(rest, "\n")
 	if head != keptHead {

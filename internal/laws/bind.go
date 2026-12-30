@@ -1,6 +1,7 @@
 package laws
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 
@@ -85,3 +86,16 @@ func (j *judge) binds() func(id facts.ID) (uses, users, named bool) {
 
 // Same says two files hold the same laws, however each is written.
 func (f *File) Same(other *File) bool { return reflect.DeepEqual(f, other) }
+
+// Joined answers these laws, where each name stands for the code another
+// file gives it too. So a law still judges a folder that moved, or a package
+// that is new, once a later file names it.
+func (f *File) Joined(later *File) *File {
+	out := &File{Laws: f.Laws, parts: maps.Clone(f.parts)}
+	if later != nil {
+		for name, patterns := range later.parts {
+			out.parts[name] = slices.Concat(out.parts[name], patterns)
+		}
+	}
+	return out
+}

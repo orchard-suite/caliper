@@ -133,6 +133,9 @@ func lawRows(t *target, results []standing) []string {
 		if n := len(r.Breaks); n > 0 {
 			title += ", " + count(n, "break", "breaks")
 		}
+		if r.Law.Ceiling != nil {
+			title += fmt.Sprintf(", ceiling %d", *r.Law.Ceiling)
+		}
 		rows = append(append(rows, title), lawText(r.Law)...)
 		for _, d := range r.Doubts {
 			rows = append(rows, "  note: "+d.String())
