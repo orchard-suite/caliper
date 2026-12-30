@@ -127,6 +127,16 @@ features:
   status: released
   since: 0.0.7
   doc: caliper/domains-and-features#change-coupling
+# Its door is the file itself, laws/caliper.yaml in the repository it is
+# about, which the catalog has no kind of surface for. The command shows it.
+- id: law-file
+  title: The law file
+  domain: laws
+  status: released
+  since: 0.0.16
+  doc: caliper/domains-and-features#law-file
+  surfaces:
+    commands: [caliper laws]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help
