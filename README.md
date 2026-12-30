@@ -42,6 +42,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
 | `caliper check` | Says what a change breaks, or what an import would before anyone writes it |
+| `caliper gate` | Stops a change that breaks a law anew, before it lands |
 | `caliper laws` | Shows a repository's own structure laws, and what breaks each |
 | `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
@@ -280,7 +281,8 @@ git fetch origin refs/notes/caliper:refs/notes/caliper
 git config --add remote.origin.fetch '+refs/notes/caliper:refs/notes/caliper'
 ```
 
-A note is held to the commit it is on. Caliper does not ask who signed it.
+A note is held to the commit it is on. Only the [gate](#gate-a-change) asks
+who signed it.
 
 The TypeScript reader names every package of a TypeScript or JavaScript
 repository, the files in each, which files are tests, and what each file
@@ -373,6 +375,55 @@ example is a law that lets the whole repository use a package.
 
 A break is one link: this file uses that package. A link a test makes breaks
 no law, since a test may reach what the code it tests may not.
+
+A law for code that breaks it already may name a `ceiling`, the most breaks
+it may have. See the next section.
+
+## Gate a change
+
+`caliper gate` stops a change that breaks a law. Run it in the repository's
+own check, and in the pipeline that lands a change. It needs no network and
+no sign-in: it reads the clone alone.
+
+```sh
+caliper gate                               # against the main branch of origin
+caliper gate --onto release                # against another branch
+caliper gate --sarif dist/caliper.sarif    # and write what it found
+```
+
+| It exits | When |
+| --- | --- |
+| 0 | The change may land |
+| 1 | It could not judge, such as when the clone is too shallow |
+| 3 | The change may not land |
+
+- It judges the working tree, or HEAD when nothing is edited, against the
+  last commit it shares with the branch it lands on. So a break is found
+  whichever of the change's commits made it. A commit that has landed is
+  judged against its first parent; when one push lands several, name the
+  commit before them with `--onto`.
+- A new break stops the change, even when the change ends an old one. An old
+  break does not. Old breaks are read from the tree the change lands on, never
+  from a file, so a change cannot write them.
+- A law may name a `ceiling`. The most breaks a change may leave is the lower
+  of the ceiling and the count on the tree it lands on, so the limit falls
+  with nobody editing the law. The ceiling catches breaks that got onto the
+  branch past the gate. Raising it does nothing for the change that does.
+- A change that edits a law is judged by the law it met too. When a law must
+  change, its owner lands that edit first, alone. A new package may join a
+  part, and a folder may move, in the change that makes it.
+- `--sarif` writes SARIF 2.1.0: each break, its law, its fix, and whether it is
+  `new`, `unchanged`, or `absent` since. An `error` stops the change.
+- It needs the history back to that commit. In GitHub Actions, check out with
+  `fetch-depth: 0`.
+
+Where landings keep links a plan resolved (`caliper keep`), the gate trusts
+a kept note only when a signer the clone allows signed it. It reads git's own
+setting, which no commit can change:
+
+```sh
+git config gpg.ssh.allowedSignersFile /etc/acme/allowed_signers
+```
 
 ## What it holds to
 

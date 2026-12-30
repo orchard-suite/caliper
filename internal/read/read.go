@@ -6,6 +6,7 @@ package read
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -55,6 +56,8 @@ type Checkout struct {
 	// head and edits are set where this reads a working tree with edits: the
 	// commit it is checked out at, and the made-up one that holds the edits.
 	head, edits string
+	// guarded says a kept map counts only when an allowed signer signed it.
+	guarded bool
 }
 
 // Open finds the repository a directory is in. Its cache sits in its git
@@ -76,6 +79,49 @@ func CacheDir(repo *git.Repo) string { return filepath.Join(repo.CommonDir(), "c
 // Commit answers the full id of the commit a revision names.
 func (c *Checkout) Commit(ctx context.Context, rev string) (string, error) {
 	return c.repo.Commit(ctx, rev)
+}
+
+// Guarded answers the same checkout, for a judge: it refuses a map kept with
+// a landing that no allowed signer signed. Else a change could write the
+// facts it is judged against.
+func (c *Checkout) Guarded() *Checkout {
+	own := *c
+	own.guarded = true
+	return &own
+}
+
+// LandsOn answers the commit a change is judged against: the last one it
+// shares with the branch it lands on. onto names that branch, and is empty
+// for the main one of the remote it was cloned from. A commit that is on the
+// branch already has landed, and is judged against the one before it.
+func (c *Checkout) LandsOn(ctx context.Context, commit, onto string) (string, error) {
+	branch := onto
+	if branch == "" {
+		for _, ref := range []string{"HEAD", "main", "master"} {
+			if _, err := c.repo.Commit(ctx, "refs/remotes/origin/"+ref); err == nil {
+				branch = "refs/remotes/origin/" + ref
+				break
+			}
+		}
+	}
+	if branch == "" {
+		return "", errors.New("this clone knows no main branch of origin, so name the branch the change lands on with onto")
+	}
+	tip, err := c.repo.Commit(ctx, branch)
+	if err != nil {
+		return "", err
+	}
+	base, err := c.repo.MergeBase(ctx, tip, commit)
+	if err != nil {
+		return "", fmt.Errorf("the change shares no commit with %s in this clone; if it is shallow, fetch its history", branch)
+	}
+	if base != commit {
+		return base, nil
+	}
+	if base, err = c.repo.Commit(ctx, commit+"^"); err != nil {
+		return "", fmt.Errorf("this clone holds no commit before %.12s; if it is shallow, fetch its history", commit)
+	}
+	return base, nil
 }
 
 // Working is a repository's working tree, ready to read.

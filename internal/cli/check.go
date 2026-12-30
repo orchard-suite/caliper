@@ -265,9 +265,12 @@ func grown(cycles delta.Cycles, how mood) (out []string) {
 	return out
 }
 
-// rulingText says who rules when the task cannot be done within a law.
-func rulingText(l laws.Law) string {
-	return fmt.Sprintf("If your task cannot be done within this law, leave the law as it is: stop, and ask %s, who rules on it.", l.Owner)
+// brokenText is lawText for whoever broke the law: its fix line, the last,
+// says who rules when their task cannot be done within the law.
+func brokenText(l laws.Law) []string {
+	rows := lawText(l)
+	rows[len(rows)-1] += fmt.Sprintf(" If your task cannot be done within this law, leave the law as it is: stop, and ask %s, who rules on it.", l.Owner)
+	return rows
 }
 
 // effectRows are each law the change breaks, with its fix and every new
@@ -287,8 +290,7 @@ func effectRows(e delta.Effect, how mood) []string {
 		if n := len(l.Standing); n > 0 {
 			title += fmt.Sprintf(", %d there already", n)
 		}
-		rows = append(append(rows, title), lawText(l.Law)...)
-		rows[len(rows)-1] += " " + rulingText(l.Law)
+		rows = append(append(rows, title), brokenText(l.Law)...)
 		rows = append(rows, breakRows(l.New, len(l.New))...)
 		if how == onPaper {
 			rows = append(rows, breakRows(l.Standing, len(l.Standing))...)

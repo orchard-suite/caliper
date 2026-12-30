@@ -70,6 +70,8 @@ type Law struct {
 	Parts, Others []string
 	// Order names the parts of each layer, the top first, for Layers alone.
 	Order [][]string
+	// Ceiling is the most breaks the law may have, and nil when it names none.
+	Ceiling *int
 }
 
 // File is a repository's laws, in the order it keeps them.
@@ -118,6 +120,7 @@ type lawText struct {
 	UsedOnlyBy names   `yaml:"used-only-by"`
 	Layers     []names `yaml:"layers"`
 	NoCycles   names   `yaml:"no-cycles"`
+	Ceiling    *int    `yaml:"ceiling"`
 }
 
 // unknown is how the YAML library says a key is not one it was told of. It
@@ -209,7 +212,7 @@ func oneLine(text string) error {
 
 // law checks what is written and answers it as a law, with all that is wrong.
 func (l lawText) law(parts map[string]names) (Law, []error) {
-	law := Law{Name: l.Name, Says: l.Says, Fix: l.Fix}
+	law := Law{Name: l.Name, Says: l.Says, Fix: l.Fix, Ceiling: l.Ceiling}
 	var wrong []error
 	bad := func(format string, args ...any) { wrong = append(wrong, fmt.Errorf(format, args...)) }
 	if !word.MatchString(l.Name) {
@@ -221,6 +224,9 @@ func (l lawText) law(parts map[string]names) (Law, []error) {
 		} else if err := oneLine(text); err != nil {
 			bad("has %w in %s", err, key)
 		}
+	}
+	if l.Ceiling != nil && *l.Ceiling < 0 {
+		bad("has a ceiling under 0")
 	}
 	line("says", l.Says, "does not say what it means: give says, in one sentence")
 	line("fix", l.Fix, "does not say how to fix a break: give fix")
