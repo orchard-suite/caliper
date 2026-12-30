@@ -155,12 +155,22 @@ func (l links) explain(a, b facts.ID) bool {
 			}
 		}
 	}
-	return false
+	// A link to a wide unit names no file, so it explains each file in it.
+	return l.ends[[2]facts.ID{a, l.wide(b)}] || l.ends[[2]facts.ID{b, l.wide(a)}]
 }
 
-// reach is a file and the unit it is in, if a reader named one.
+// wide is the wide unit a file is in, and nothing when it is in none.
+func (l links) wide(file facts.ID) facts.ID {
+	if part, held := l.m.Part(file); held && part.In.Wide() {
+		return part.In
+	}
+	return facts.ID{}
+}
+
+// reach is a file and the unit it is in, if a reader named one. A wide unit
+// ties nothing: the reader of its language knows which file uses which.
 func (l links) reach(file facts.ID) []facts.ID {
-	if part, held := l.m.Part(file); held && part.In.Grain() == facts.GrainUnit {
+	if part, held := l.m.Part(file); held && part.In.Grain() == facts.GrainUnit && !part.In.Wide() {
 		return []facts.ID{file, part.In}
 	}
 	return []facts.ID{file}

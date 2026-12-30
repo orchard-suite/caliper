@@ -70,3 +70,17 @@ func TestAUnitAReaderNamedIsTheModule(t *testing.T) {
 		t.Errorf("modules = %v", got)
 	}
 }
+
+// A package of npm may be the whole repository, which would leave one module
+// with all of the heat.
+func TestAWideUnitIsNoModule(t *testing.T) {
+	m, unit := facts.New(), facts.Unit("npm", "acme")
+	add(t, m.AddPart(facts.Part{ID: facts.Repository()}))
+	add(t, m.AddPart(facts.Part{ID: unit, In: facts.Repository()}))
+	sized(t, m, "store/a.ts", unit, 1)
+	sized(t, m, "store/deep/b.ts", unit, 1)
+	got := Modules(m)
+	if len(got) != 2 || got[facts.File("store/a.ts")] != dir("store") || got[facts.File("store/deep/b.ts")] != dir("store/deep") {
+		t.Errorf("modules = %v", got)
+	}
+}
