@@ -21,13 +21,9 @@ func runLaws(c *call) int {
 	}
 	var file *laws.File
 	var m *facts.Map
-	err := t.open(func(checkout *read.Checkout) error {
-		text, held, err := checkout.Text(c.ctx, t.commit, laws.Path)
-		if err != nil || !held {
+	err := t.open(func(checkout *read.Checkout) (err error) {
+		if file, err = t.laws(checkout); err != nil || file == nil {
 			return err
-		}
-		if file, err = laws.Parse(text); err != nil {
-			return fmt.Errorf("%s is refused:\n%w", laws.Path, err)
 		}
 		m, err = t.mapOf(checkout, t.commit, nil)
 		return err
@@ -39,28 +35,45 @@ func runLaws(c *call) int {
 		fmt.Fprintf(c.stdout, "No laws at %s: it holds no %s.\n", t.name(), laws.Path)
 		return exitOK
 	}
-	results := file.Judge(m)
-	rows := lawRows(t, results)
+	proofs, err := file.Prove(m)
+	if err != nil {
+		return t.fail(err)
+	}
+	stands := standings(file.Judge(m), proofs)
+	rows := lawRows(t, stands)
 	if t.word != "" && len(rows) == 0 {
 		return t.refuse(fmt.Errorf("no law is named %q", t.word))
 	}
 	if *from < 1 || *from > len(rows) {
 		return t.refuse(fmt.Errorf("--from %d is not one of the %d rows", *from, len(rows)))
 	}
-	fmt.Fprint(c.stdout, page(lawHead(t, results), rows, *from, func(next int) string {
+	fmt.Fprint(c.stdout, page(lawHead(t, stands), rows, *from, func(next int) string {
 		return t.again("from", strconv.Itoa(next))
 	}))
 	return exitOK
 }
 
+// laws reads the law file of what was asked for, and nil where there is none.
+func (t *target) laws(c *read.Checkout) (*laws.File, error) {
+	text, held, err := c.Text(t.call.ctx, t.commit, laws.Path)
+	if err != nil || !held {
+		return nil, err
+	}
+	file, err := laws.Parse(text)
+	if err != nil {
+		return nil, fmt.Errorf("%s is refused:\n%w", laws.Path, err)
+	}
+	return file, nil
+}
+
 // lawHead counts the laws by how the code stands against them.
-func lawHead(t *target, results []laws.Result) string {
+func lawHead(t *target, results []standing) string {
 	stands := map[string]int{}
 	for _, r := range results {
-		stands[standing(r)]++
+		stands[r.how]++
 	}
 	var counts []string
-	for _, how := range []string{holds, broken, blind} {
+	for _, how := range []string{holds, broken, blind, toothless} {
 		if n := stands[how]; n > 0 {
 			counts = append(counts, fmt.Sprintf("%d %s", n, how))
 		}
@@ -70,19 +83,34 @@ func lawHead(t *target, results []laws.Result) string {
 
 // How the code stands against a law.
 const (
-	holds  = "kept"
-	broken = "broken"
-	blind  = "not judged in full"
+	holds     = "kept"
+	broken    = "broken"
+	blind     = "not judged in full"
+	toothless = "cannot fail"
 )
 
-func standing(r laws.Result) string {
-	switch {
-	case len(r.Breaks) > 0:
-		return broken
-	case r.Blind():
-		return blind
+// standing is a law, and how the code stands against it.
+type standing struct {
+	laws.Result
+	proof laws.Proof
+	how   string
+}
+
+func standings(results []laws.Result, proofs []laws.Proof) []standing {
+	out := make([]standing, len(results))
+	for i, r := range results {
+		how := holds
+		switch {
+		case len(r.Breaks) > 0:
+			how = broken
+		case r.Blind():
+			how = blind
+		case !proofs[i].CanFail():
+			how = toothless
+		}
+		out[i] = standing{r, proofs[i], how}
 	}
-	return holds
+	return out
 }
 
 // breaksShown is how many breaks of a law are named beside the others, so one
@@ -91,27 +119,28 @@ const breaksShown = 5
 
 // lawRows are each law, with its first breaks under it, or the one law asked
 // for with all of them.
-func lawRows(t *target, results []laws.Result) []string {
+func lawRows(t *target, results []standing) []string {
 	var rows []string
 	for _, r := range results {
 		if t.word != "" && t.word != r.Law.Name {
 			continue
 		}
-		title := r.Law.Name + ": " + standing(r)
+		title := r.Law.Name + ": " + r.how
 		if n := len(r.Breaks); n > 0 {
 			title += ", " + count(n, "break", "breaks")
 		}
-		rows = append(rows, title, "  "+r.Law.Says, fmt.Sprintf("  from the %s %s", r.Law.Origin, r.Law.Source), "  fix: "+r.Law.Fix)
+		rows = append(append(rows, title), lawText(r.Law)...)
 		for _, d := range r.Doubts {
 			rows = append(rows, "  note: "+d.String())
+		}
+		if r.how == toothless {
+			rows = append(rows, toothlessText(r.proof))
 		}
 		shown := len(r.Breaks)
 		if t.word == "" {
 			shown = min(shown, breaksShown)
 		}
-		for _, b := range r.Breaks[:shown] {
-			rows = append(rows, fmt.Sprintf("  break: %s -> %s", short(b.Link.From.Label()), short(b.Link.To.Label())))
-		}
+		rows = append(rows, breakRows(r.Breaks, shown)...)
 		if more := len(r.Breaks) - shown; more > 0 {
 			one := *t
 			one.word = r.Law.Name
@@ -119,4 +148,27 @@ func lawRows(t *target, results []laws.Result) []string {
 		}
 	}
 	return rows
+}
+
+// lawText is what a law says, where it comes from, and how to fix a break.
+func lawText(l laws.Law) []string {
+	return []string{"  " + l.Says, fmt.Sprintf("  from the %s %s", l.Origin, l.Source), "  fix: " + l.Fix}
+}
+
+// breakRows names the first breaks of a law.
+func breakRows(breaks []laws.Break, shown int) []string {
+	var rows []string
+	for _, b := range breaks[:min(shown, len(breaks))] {
+		rows = append(rows, fmt.Sprintf("  break: %s -> %s", short(b.Link.From.Label()), short(b.Link.To.Label())))
+	}
+	return rows
+}
+
+// toothlessText says why a law guards nothing.
+func toothlessText(p laws.Proof) string {
+	if len(p.Missed) == 0 {
+		return "  note: no import of this code could break it, so it guards nothing"
+	}
+	l := p.Missed[0]
+	return fmt.Sprintf("  note: it did not notice %s -> %s, tried on paper", short(l.From.Label()), short(l.To.Label()))
 }

@@ -33,7 +33,26 @@ const (
 // A package is named by its import path. A package the repository uses and
 // does not hold belongs to no part. A file outside every module has no
 // import path, so it is left as git has it.
-var Go = Reader{Name: "go", Version: 2, Read: readGo}
+var Go = Reader{Name: "go", Version: 2, Read: readGo, Draft: draftGo,
+	Owns: func(p string) bool { return path.Ext(p) == ".go" && isGo(p) }}
+
+func draftGo(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error) {
+	modules, m := goModules{}, facts.New()
+	isModule := func(p string) bool { return path.Base(p) == "go.mod" && isGo(p) }
+	err := repo.Contents(ctx, commit, isModule, func(p string, text []byte) error {
+		modules[path.Dir(p)] = modfile.ModulePath(text)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	f, ok := parseGo(file, []byte("package paper\n\nimport "+strconv.Quote(name)+"\n"))
+	unit, held := modules.unit(path.Dir(file))
+	if !ok || !held {
+		return m, nil
+	}
+	return m, addGoPackage(m, modules, unit, []goFile{f})
+}
 
 func readGo(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error) {
 	modules := goModules{}

@@ -67,6 +67,9 @@ func commands() []command {
 			tool: "Say what a file, package, or directory ties together: what uses it, what it uses, which files change with it, " +
 				"and what a change to it can reach, with the tests behind that. Ask it before you change code. " +
 				"With no part, it lists the files that change together with no link between them."},
+		{name: "check", summary: "say what an import would break, before anyone writes it", run: runCheck,
+			tool: "Say if an import would break the repository's structure laws or make a cycle, before you write it. " +
+				"It names each law and how to do it instead. Give part and uses."},
 		{name: "laws", summary: "show the repository's own laws, and what breaks each", run: runLaws},
 		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
 		{name: "mcp", summary: "serve the agent tools on standard input and output (MCP)", run: runMCP},

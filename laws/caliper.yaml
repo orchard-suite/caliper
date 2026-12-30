@@ -13,6 +13,7 @@ parts:
     - ./internal/history
     - ./internal/laws
     - ./internal/ties
+    - ./internal/whatif
   parsers:
     - github.com/hashicorp/hcl/...
     - github.com/zclconf/go-cty/...

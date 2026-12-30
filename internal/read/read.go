@@ -38,6 +38,14 @@ type Reader struct {
 	// Read answers the reader's own facts. They may name the repository and
 	// its files without adding them.
 	Read func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error)
+	// Owns and Draft are for a reader of a language. Owns says a path is a
+	// file of its code, whether or not one is there.
+	Owns func(path string) bool
+	// Draft answers what the reader would say of a file of its own that
+	// imports one name, before anyone writes it: the unit the file is in,
+	// whether it is a test, and a link to what the name leads to. There is no
+	// link when the name leads nowhere.
+	Draft func(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error)
 }
 
 // Checkout is a repository to read, with its cache.
@@ -134,6 +142,21 @@ func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*fact
 		return nil, err
 	}
 	return m, nil
+}
+
+// Draft answers what a file would add to the map of a commit once it imports
+// a name, and nothing when no reader knows the file's language.
+func (c *Checkout) Draft(ctx context.Context, commit, file, name string) (*facts.Map, error) {
+	for _, r := range Code {
+		if r.Owns(file) {
+			m, err := r.Draft(ctx, c.repo, commit, file, name)
+			if err != nil {
+				return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
+			}
+			return m, nil
+		}
+	}
+	return nil, nil
 }
 
 // ask answers one reader's own facts of a commit.

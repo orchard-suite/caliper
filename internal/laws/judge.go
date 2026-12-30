@@ -68,18 +68,22 @@ func (f *File) Judge(m *facts.Map) []Result {
 	c := codeOf(m)
 	results := make([]Result, 0, len(f.Laws))
 	for _, law := range f.Laws {
-		j := judge{code: c, file: f, law: law}
-		switch law.Rule {
-		case Layers:
-			j.layers()
-		case NoCycles:
-			j.cycles()
-		default:
-			j.uses()
-		}
-		results = append(results, Result{law, j.breaks, j.doubts})
+		results = append(results, f.judge(c, law))
 	}
 	return results
+}
+
+func (f *File) judge(c *code, law Law) Result {
+	j := judge{code: c, file: f, law: law}
+	switch law.Rule {
+	case Layers:
+		j.layers()
+	case NoCycles:
+		j.cycles()
+	default:
+		j.uses()
+	}
+	return Result{law, j.breaks, j.doubts}
 }
 
 // code is a map, laid out to ask which part of a law a link's ends are in.
@@ -94,10 +98,11 @@ type code struct {
 	// paths are every file, and in the unit each is in, if any.
 	paths []string
 	in    map[string]facts.ID
+	tests map[facts.ID]bool
 }
 
 func codeOf(m *facts.Map) *code {
-	c := &code{m: m, files: map[facts.ID][]string{}, in: map[string]facts.ID{}}
+	c := &code{m: m, files: map[facts.ID][]string{}, in: map[string]facts.ID{}, tests: m.Tests()}
 	for _, p := range m.Parts() {
 		switch p.ID.Grain() {
 		case facts.GrainUnit:
@@ -115,11 +120,10 @@ func codeOf(m *facts.Map) *code {
 			c.files[module] = append(c.files[module], file.Path())
 		}
 	}
-	tests := m.Tests()
 	for _, l := range m.Links() {
 		l.From, l.To = m.Holder(l.From), m.Holder(l.To)
 		from, _ := m.Part(l.From)
-		if !l.Kind.Mutual() && !tests[l.From] && !from.In.IsZero() {
+		if !l.Kind.Mutual() && !c.tests[l.From] && !from.In.IsZero() {
 			c.links = append(c.links, l)
 		}
 	}

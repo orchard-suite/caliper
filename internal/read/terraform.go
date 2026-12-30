@@ -41,7 +41,43 @@ var Terraform = Reader{Name: "terraform", Version: 2, Given: repositoryKey, Read
 		return nil, err
 	}
 	return code.facts(key)
-}}
+}, Owns: terraform.IsCode, Draft: draftTerraform}
+
+// draftTerraform takes a name as a module's source or as a provider's
+// address, which is two words where a module's in the registry is three.
+func draftTerraform(ctx context.Context, repo *git.Repo, commit, file, name string) (*facts.Map, error) {
+	code, err := terraformCode(ctx, repo, commit)
+	if err != nil {
+		return nil, err
+	}
+	key, err := repositoryKey(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	b := &builder{m: facts.New()}
+	units, _ := code.named(key)
+	dir := path.Dir(file)
+	own := units[dir]
+	if own.IsZero() {
+		own = facts.Unit(TerraformModule, terraform.Local(dir))
+	}
+	b.part(own, facts.Repository())
+	b.part(facts.File(file), own)
+	module := terraform.Module(dir, name)
+	to := facts.Unit(TerraformModule, module)
+	if at, here := localDir(module); here {
+		to = units[at]
+	} else if strings.HasPrefix(module, "../") || module == ".." {
+		to = facts.ID{}
+	} else if strings.Count(name, "/") < 2 && !strings.Contains(name, ":") {
+		to = facts.Unit(TerraformProvider, terraform.Provider(name, name))
+	}
+	if !to.IsZero() {
+		b.part(to, facts.ID{})
+		b.link(file, facts.Imports, to)
+	}
+	return b.m, b.err
+}
 
 // repositoryKey is the repository's name in the catalog. The commit does not
 // hold it, since a repository does not know where it is hosted.

@@ -35,6 +35,23 @@ func New() *Map {
 	}
 }
 
+// Clone answers a map of the same facts. A change to one is none to the
+// other, so a change can be tried on paper.
+func (m *Map) Clone() *Map {
+	return &Map{
+		parts:    maps.Clone(m.parts),
+		links:    maps.Clone(m.links),
+		measures: maps.Clone(m.measures),
+		findings: maps.Clone(m.findings),
+		coverage: maps.Clone(m.coverage),
+		owners:   maps.Clone(m.owners),
+		changes:  maps.Clone(m.changes),
+	}
+}
+
+// Cut takes a link off the map. Its ends stay.
+func (m *Map) Cut(l Link) { delete(m.links, l.settled().Name()) }
+
 // AddPart adds a part. Readers know different things about where a part
 // belongs, so the finest answer stands: a file git puts in the repository
 // moves into the unit a lister names. Two answers of one grain are refused.
