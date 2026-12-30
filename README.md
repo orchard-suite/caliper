@@ -9,6 +9,31 @@ It is one command line program, for people and for the agents that write
 the code. It runs on a checkout. It is not a service, and it has no
 sign-in.
 
+## Install it
+
+Install the plugin, and that is all of it. It holds the program for macOS,
+Linux, and Windows, on amd64 and arm64, and a small launcher that starts the
+one that fits. An agent gets the tools at once, and `caliper` is on the path
+of the commands it runs. There is no program to copy and nothing to sign in
+to.
+
+A company serves the plugin from its own marketplace, and its shed file
+admits it by the release's signature. See [Releases](#releases). To take it
+straight from this repository, a marketplace names the release's zip:
+
+```json
+{
+  "name": "caliper",
+  "source": {
+    "source": "archive",
+    "url": "https://github.com/orchard-suite/caliper/releases/download/v<version>/caliper-plugin-<version>.zip",
+    "sha256": "<the zip's sha256, which the release shows beside it>"
+  }
+}
+```
+
+This repository's own files are no plugin to install: they hold no program.
+
 ## What it does today
 
 | Command | What it does |
@@ -177,13 +202,32 @@ It needs Go, at the version `go.mod` names.
 ```sh
 make build    # dist/caliper
 make check    # the whole check: format, vet, and tests
+make plugin   # the plugin as a release ships it; claude --plugin-dir . runs it
 ```
 
 ## Releases
 
-Each release carries the program for macOS, Linux, and Windows, on amd64
-and arm64, with a `SHA256SUMS`. The same files are one signed artifact,
-`ghcr.io/orchard-suite/caliper:cli-<version>`.
+A release builds each program once and publishes the same files three ways:
+
+| What | Where |
+| --- | --- |
+| The program for each system, with `SHA256SUMS` | The release's files, and one signed artifact, `ghcr.io/orchard-suite/caliper:cli-<version>` |
+| The plugin, a zip that holds those very programs and their sums in `bin/SHA256SUMS` | The release's files, and one signed artifact, `ghcr.io/orchard-suite/caliper:plugin-<version>` |
+
+Both artifacts are signed with no key, by this repository's own build:
+
+```sh
+cosign verify ghcr.io/orchard-suite/caliper:plugin-<version> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity https://github.com/orchard-suite/caliper/.github/workflows/build.yml@refs/heads/main
+```
+
+The branch `released` moves to a release only once both are published and
+signed. Follow it, never the newest tag.
+
+**In a pipeline**, take `cli-<version>` at the version the plugin has. A
+check there and an agent on a laptop then run the same program, byte for
+byte: `caliper version` says the version, and the sums prove the file.
 
 ## License
 

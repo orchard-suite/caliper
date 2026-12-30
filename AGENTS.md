@@ -21,6 +21,9 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
+| `.claude-plugin`, `bin` | The agent plugin: its manifest, which names the server of agent tools, and the launchers. A `.mcp.json` at the root would load as this checkout's own, so there is none |
+| `scripts/plugin-programs.sh` | Packs a release's built programs into the plugin |
+| `internal/plugin` | The test that starts the plugin as an agent's runtime does |
 | `orrery.yaml` | The program, its domains, and each feature that has shipped |
 | `vantage.yaml` | Where its decisions, its roadmap, and its documents live |
 
@@ -93,6 +96,12 @@ meets first:
   (`facts.KindTest`). An engine never tells a test by its name.
 - Go from a file to what stands for it through `history.Modules`: a unit
   may be a whole system, and then its files stand for themselves.
+- Installing the plugin is the whole install. The launcher starts a program
+  the release packed, and never builds, fetches, or looks for another. A new
+  hook or skill joins the plugin, and its files join `files` in
+  `.github/workflows/build.yml`.
+- A release builds each program once. The plugin packs those files in the
+  same job, so an agent and a pipeline run one program.
 - A feature is declared in `orrery.yaml` in the commit that ships it, with
   every door to it, and never before. A new command with no feature fails
   the check.
@@ -103,7 +112,8 @@ meets first:
 ## Build and install
 
 `make build` writes `dist/caliper`. `make` also installs it into
-`~/.local/bin`, for work on Caliper itself. It needs only Go, at the
+`~/.local/bin`, for work on Caliper itself. `make plugin` packs the plugin in
+place, and `claude --plugin-dir .` runs it. It needs only Go, at the
 version `go.mod` names. No cgo: a release builds every system from one
 Linux runner.
 
@@ -117,5 +127,6 @@ Speed at size is timed by hand on a large checkout, never in the check.
 
 Agents push to main. Land with `make land`. Commit as
 `<type>(caliper): <description>`. CI tests on GitHub's hosted runners,
-versions, and publishes signed binaries for macOS, Linux, and Windows on
-amd64 and arm64; never version by hand.
+versions, and publishes the program and the plugin, both signed, for macOS,
+Linux, and Windows on amd64 and arm64. The branch `released` moves last. Never
+version by hand.

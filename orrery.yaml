@@ -126,3 +126,12 @@ features:
   doc: caliper/domains-and-features#version
   surfaces:
     commands: [caliper version, caliper help]
+# The program for each system, the server of agent tools, and the launcher
+# that starts the program that fits. Installing it is the whole install, and
+# is its one door, which the catalog has no kind of surface for.
+- id: plugin
+  title: The plugin
+  domain: setup
+  status: released
+  since: 0.0.13
+  doc: caliper/domains-and-features#plugin

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Starts the program built for this machine. A released plugin carries one
+# for each system, as bin/<os>-<arch>/caliper. It never builds or fetches
+# one: what runs is what the release signed.
+set -eu
+# Follow links, so a link to this file still finds the plugin.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+here=$(cd "$(dirname "$self")" && pwd)
+
+ext=
+os=$(uname -s | tr '[:upper:]' '[:lower:]')
+case "$os" in
+  # A Unix shell on Windows, such as Git Bash.
+  mingw* | msys* | cygwin*) os=windows ext=.exe ;;
+esac
+arch=$(uname -m)
+case "$arch" in
+  x86_64) arch=amd64 ;;
+  aarch64) arch=arm64 ;;
+esac
+
+program=$here/$os-$arch/caliper$ext
+if [ ! -f "$program" ]; then
+  echo "caliper: this copy of the plugin holds no program for $os-$arch. Install a released plugin; a checkout holds none until make plugin." >&2
+  exit 1
+fi
+# An installer that unpacks without file modes leaves it not executable.
+[ -x "$program" ] || chmod +x "$program"
+exec "$program" "$@"
