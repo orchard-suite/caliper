@@ -1,10 +1,7 @@
 package terraform
 
 import (
-	"go/parser"
-	"go/token"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -113,28 +110,6 @@ func TestTheListIsReadWhereverAFileHoldsIt(t *testing.T) {
 	} {
 		if got, err := ReadList([]byte(text)); err == nil {
 			t.Errorf("%s: read %v and no error", name, got)
-		}
-	}
-}
-
-// The package can hold no sign-in and run no plan: it reaches no process, no
-// network, no file, and no variable of its environment.
-func TestThePackageReachesNothingOutsideItsInput(t *testing.T) {
-	pkgs, err := parser.ParseDir(token.NewFileSet(), ".", nil, parser.ImportsOnly)
-	if err != nil {
-		t.Fatal(err)
-	}
-	may := []string{"encoding/json", "errors", "fmt", "maps", "net/url", "path", "regexp", "slices", "strings", "time",
-		"github.com/hashicorp/hcl/v2", "github.com/hashicorp/hcl/v2/hclsyntax", "github.com/hashicorp/hcl/v2/json",
-		"github.com/zclconf/go-cty/cty", "gopkg.in/yaml.v3"}
-	for name, f := range pkgs["terraform"].Files {
-		if strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		for _, i := range f.Imports {
-			if p, _ := strconv.Unquote(i.Path.Value); !slices.Contains(may, p) {
-				t.Errorf("%s imports %s", name, p)
-			}
 		}
 	}
 }

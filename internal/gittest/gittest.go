@@ -2,8 +2,10 @@
 package gittest
 
 import (
+	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -49,6 +51,28 @@ func (r *Repo) Write(path, text string) {
 		r.t.Fatal(err)
 	}
 	if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// Copy writes the Go code of a directory, with its go.mod and its laws, as it
+// stands. The test reads each file itself, so an edit to one runs it again.
+func (r *Repo) Copy(dir string) {
+	r.t.Helper()
+	root := os.DirFS(dir)
+	if err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && name != "." && (strings.HasPrefix(name, ".") || name == "dist"):
+			return fs.SkipDir
+		case path.Ext(name) == ".go" || name == "go.mod" || name == "go.sum" || path.Dir(name) == "laws":
+			text, err := fs.ReadFile(root, name)
+			r.Write(name, string(text))
+			return err
+		}
+		return nil
+	}); err != nil {
 		r.t.Fatal(err)
 	}
 }

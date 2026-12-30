@@ -267,3 +267,14 @@ func decodeMoves(text []byte) (git.Moves, error) {
 	}
 	return m, nil
 }
+
+// Text answers what a file held at a commit, and false when the commit has
+// no such file.
+func (c *Checkout) Text(ctx context.Context, commit, path string) ([]byte, bool, error) {
+	paths, err := c.repo.Files(ctx, commit)
+	if err != nil || !slices.Contains(paths, path) {
+		return nil, false, err
+	}
+	text, err := c.repo.Read(ctx, commit, path)
+	return text, err == nil, err
+}

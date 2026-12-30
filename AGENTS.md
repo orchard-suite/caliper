@@ -14,10 +14,12 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, and what a change to it reaches |
 | `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
 | `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, and the same for two layouts |
+| `internal/laws` | The law engine: reads the law file, and says which links break each law |
+| `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
 | `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
 | `internal/terraform` | What Terraform code, an `infra.yaml`, a company's list of roots, and the records of what each apply resolved say, from their text alone |
-| `internal/typescript` | What the TypeScript reader knows of the language: it finds imports in text and works out where each one leads. It runs no git |
+| `internal/typescript` | What the TypeScript reader knows of the language: it finds imports in text and works out where each one leads |
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
 | `internal/cache` | Answers kept on disk, in the clone's git directory |
 | `internal/gittest` | Makes up small repositories for tests |
@@ -32,8 +34,17 @@ installed on machines, not a member. `README.md` says what it does today.
 The design is Orchard decision 0083. These are the parts a change here
 meets first:
 
-- A reader measures and never judges. A door (a command, an agent tool, a
-  hook, the gate) holds no logic: it asks an engine and prints the answer.
+- Which package may use which is in `laws/caliper.yaml`, and `make check`
+  fails on a break with the law's fix line. Never edit a law in the change it
+  judges: when a law and the work disagree, stop and ask the owner. The one
+  edit that is yours is adding a new package to the part it belongs to, which
+  a test asks for.
+- A door is a command, an agent tool, a hook, or the gate.
+- A law file is refused whole when one law in it is wrong. A name in a law
+  that leads to no code is a `laws.Doubt`, never silence: a law that guards
+  nothing must not read as kept.
+- A break is one link, named by its law and the link's own name, so breaks
+  of two commits compare after `read.Carry` as facts do.
 - A name in the map never holds a line number. A renamed file keeps its
   facts through `read.Carry`, so compare two commits only after it.
 - A reader whose answer follows from the commit alone is a `read.Reader`,
@@ -58,8 +69,7 @@ meets first:
   Caliper's own. It never runs Go itself: `go list` answers for one system
   and one set of tags.
 - A Terraform root is named as the Orrery catalog names it, so numbers join
-  that record. `internal/terraform` reads text it is handed: it reaches no
-  process, network, or file, and a test holds it to that.
+  that record.
 - The order of Terraform roots comes from a company's own list, never from
   this repository, and joins the map after the readers, in
   `read.RootOrder`.
@@ -68,8 +78,7 @@ meets first:
 - `internal/typescript` reads tokens and builds no tree. After a change to
   it, compare its imports with the TypeScript compiler's own on a large
   checkout, by hand: they agreed on every one when it was written.
-- An engine takes a map and answers a value. It runs no git and prints
-  nothing.
+- An engine takes a map and answers a value. It prints nothing.
 - Which module a file is in is answered in one place, `history.Modules`. A
   unit that holds many directories, such as an npm package, is a wide one
   (`facts.ID.Wide`) and no module.

@@ -5,14 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"io/fs"
 	"maps"
-	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -213,22 +210,7 @@ func TestGoLeavesWhatHasNoNameAlone(t *testing.T) {
 // the go command reads it.
 func TestGoReadsCalipersOwnCode(t *testing.T) {
 	r := gittest.New(t)
-	root := os.DirFS("../..")
-	if err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && name != "." && (strings.HasPrefix(name, ".") || name == "dist"):
-			return fs.SkipDir
-		case path.Ext(name) == ".go" || name == "go.mod" || name == "go.sum":
-			text, err := fs.ReadFile(root, name)
-			r.Write(name, string(text))
-			return err
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+	r.Copy("../..")
 	r.Commit("start")
 	m := at(t, open(t, r), "HEAD", Go)
 	got := mapped(m)

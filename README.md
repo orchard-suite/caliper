@@ -41,6 +41,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper hot` | Ranks a repository's modules by heat, hottest first |
 | `caliper shape` | Shows a repository's layout, or every fact that changed since a commit |
 | `caliper ties` | Says what a part ties together, and what a change to it can reach |
+| `caliper laws` | Shows a repository's own structure laws, and what breaks each |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
@@ -105,6 +106,11 @@ link joins the two files or the packages they are in, or when they are in
 one package. Links come from the readers of each language. Until one reads
 yours, every pair is listed, and the answer says so. The count means the
 same at every commit, so `--at` compares a repository with its own past.
+
+`caliper laws` shows the laws a repository wrote for itself, and how its code
+stands against each, with the first breaks of every law. `caliper laws <law>`
+lists all of one. See [Write a law](#write-a-law). It gates nothing: a
+broken law is an answer, and only a law file it refuses is a failure.
 
 `caliper mcp` is what an agent's runtime starts to get the tools
 `caliper_ties` and `caliper_hot`. Each one is the command of its name, with
@@ -237,6 +243,70 @@ What git can answer again is cached in the clone's git directory, under
 
 `orrery.yaml` lists the domains the product is made of, and each feature
 from the release that ships it.
+
+## Write a law
+
+A structure law says which part of the code may use which. A repository
+keeps its laws in `laws/caliper.yaml`, in a folder only its owners change. A
+law is data: the parts it names, what it means, where it comes from, and how
+to fix a break.
+
+```yaml
+parts:
+  screens: ./web/...
+  service: ./internal/service
+  store: ./internal/store
+  driver: github.com/lib/pq
+
+laws:
+  - name: one-store
+    says: Only the store may use the database driver.
+    from: { decision: "ADR-12, one store" }
+    part: driver
+    used-only-by: store
+    fix: Call the store, and add a method to it when none fits.
+
+  - name: top-down
+    says: Screens call the service, the service calls the store, and nothing calls back up.
+    from: { escape: "incident 41, a lock held by a screen" }
+    layers: [screens, service, store]
+    fix: Pass what the lower layer needs as an argument.
+```
+
+`parts` gives each piece of the code a name, and a law speaks only those
+names. A part is one line or a list of them:
+
+| Written | Means |
+| --- | --- |
+| `./internal/store` | The files right in that directory, or that one file |
+| `./internal/...` | That directory and everything below it; `./...` is the whole repository |
+| `github.com/lib/pq`, `react`, `hashicorp/aws` | A package by its name, in any toolchain, third-party or the repository's own |
+| `github.com/aws/...` | Every package below that name |
+| `unit:go-std:net/http` | A package of one toolchain; `unit:go-std:...` is all of it |
+
+A law has a `name`, `says` in one sentence, `fix`, and `from` with one of
+three sources: a `decision`, an `escape` (a defect that reached people), or a
+`correction` (what a person told an agent to do another way). It holds its
+parts to one rule:
+
+| Rule | Holds |
+| --- | --- |
+| `part` and `uses-only` | The part uses itself, what the rule names, and nothing else, the standard library included |
+| `part` and `never-uses` | The part uses nothing the rule names |
+| `part` and `used-only-by` | Only the rule's parts, and the part itself, use it |
+| `layers` | The parts in order, the top first. A part may use its own layer and any below, and never one above. A layer may be a list |
+| `no-cycles` | No module of the parts uses itself through others of them |
+
+Several names in `part` are one part, and may use each other.
+
+Caliper refuses the whole file when one law is wrong, such as one with no
+source, and says all that is wrong. A name that leads to no code is noted
+under its law. When it is a path, the law reads `not judged in full`, since a
+folder that moved would else leave a law that guards nothing. A package
+nobody uses is no fault: a law may keep out what never came in.
+
+A break is one link: this file uses that package. A link a test makes breaks
+no law, since a test may reach what the code it tests may not.
 
 ## What it holds to
 

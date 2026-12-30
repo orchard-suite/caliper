@@ -1,0 +1,84 @@
+# Caliper's own structure laws. `caliper laws` shows how the code stands, and
+# `make check` fails on a break. A change never edits a law to pass it: when a
+# law and the work disagree, stop and ask the repository's owner.
+parts:
+  doors: ./internal/cli
+  readers: [./internal/read, ./internal/cache]
+  languages: [./internal/terraform, ./internal/typescript]
+  git: ./internal/git
+  map: ./internal/facts
+  engines:
+    - ./internal/delta
+    - ./internal/graph
+    - ./internal/history
+    - ./internal/laws
+    - ./internal/ties
+  parsers:
+    - github.com/hashicorp/hcl/...
+    - github.com/zclconf/go-cty/...
+    - golang.org/x/mod/...
+    - unit:go-std:go/...
+  yaml: gopkg.in/yaml.v3
+  test-repositories: ./internal/gittest
+  processes: unit:go-std:os/exec
+  # The standard library that works on values alone. None of it reaches a
+  # file, the environment, another program, or the network.
+  values:
+    - unit:go-std:bytes
+    - unit:go-std:cmp
+    - unit:go-std:container/...
+    - unit:go-std:encoding/...
+    - unit:go-std:errors
+    - unit:go-std:fmt
+    - unit:go-std:io
+    - unit:go-std:iter
+    - unit:go-std:maps
+    - unit:go-std:math/...
+    - unit:go-std:net/url
+    - unit:go-std:path
+    - unit:go-std:reflect
+    - unit:go-std:regexp
+    - unit:go-std:runtime
+    - unit:go-std:slices
+    - unit:go-std:sort
+    - unit:go-std:strconv
+    - unit:go-std:strings
+    - unit:go-std:sync
+    - unit:go-std:time
+    - unit:go-std:unicode/...
+
+laws:
+  - name: readers-never-judge
+    says: A reader measures and never judges, so nothing that reads knows an engine or a door.
+    from: { decision: "ORC-0083, Design, Readers: readers only measure" }
+    part: [readers, languages, git, map]
+    never-uses: [engines, doors]
+    fix: Put the judgment in an engine that takes the finished map, and leave the reader the bare fact.
+
+  - name: doors-hold-no-logic
+    says: A door holds no logic, so it asks a reader or an engine and never parses code or runs git itself.
+    from: { decision: "ORC-0083, Design, What it is: the doors hold no logic" }
+    part: doors
+    never-uses: [languages, git, parsers, yaml, processes]
+    fix: Move the work into a reader or an engine, and have the command print what it answers.
+
+  - name: engines-work-on-the-map
+    says: An engine works on the facts alone, so it reads no file, runs no program, and knows no reader or door.
+    from: { decision: "ORC-0083, Design, Engines: engines work on the facts" }
+    part: engines
+    uses-only: [map, values, yaml]
+    fix: Have a reader put what the engine needs on the map, or have the door hand it over as a value.
+
+  - name: languages-read-text-alone
+    says: What knows a language works on the text it is handed, so it holds no sign-in, runs no plan, and reaches nothing.
+    from: { decision: "ORC-0083, Order, step 4: the reader holds no credential" }
+    part: languages
+    uses-only: [map, values, parsers, yaml]
+    fix: Read the file in internal/read, and pass its text in.
+
+  - name: only-git-runs-programs
+    says: Only the git package starts another program, since Caliper builds no indexer and runs no checker.
+    from: { decision: "ORC-0083, Design, Bring, do not build" }
+    part: processes
+    used-only-by: [git, test-repositories]
+    fix: Ask internal/git for what git knows, and read what any other tool knows from the file it left.
