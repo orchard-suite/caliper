@@ -29,8 +29,9 @@ func (k LinkKind) known() bool {
 	return false
 }
 
-// mutual says the link reads the same from either end.
-func (k LinkKind) mutual() bool { return k == ChangesWith || k == CopyOf }
+// Mutual says the link reads the same from either end, so it says nothing of
+// which part uses the other.
+func (k LinkKind) Mutual() bool { return k == ChangesWith || k == CopyOf }
 
 // Provenance says where a link came from.
 type Provenance string
@@ -92,7 +93,7 @@ func (l Link) Name() string { return join(l.From.String(), string(l.Kind), l.To.
 
 // settled puts the ends of a mutual link in one order, so it has one name.
 func (l Link) settled() Link {
-	if l.Kind.mutual() && l.From.String() > l.To.String() {
+	if l.Kind.Mutual() && l.From.String() > l.To.String() {
 		l.From, l.To = l.To, l.From
 	}
 	return l

@@ -133,27 +133,14 @@ func linksOf(m *facts.Map) links {
 	for _, link := range m.Links() {
 		// That two files change together is the question, never its answer.
 		if link.Kind != facts.ChangesWith {
-			for _, from := range l.reach(l.file(link.From)) {
-				for _, to := range l.reach(l.file(link.To)) {
+			for _, from := range l.reach(m.Holder(link.From)) {
+				for _, to := range l.reach(m.Holder(link.To)) {
 					l.ends[[2]facts.ID{from, to}] = true
 				}
 			}
 		}
 	}
 	return l
-}
-
-// file answers the file a symbol is in, or its unit where the map names no
-// file for it. Any other part stands for itself.
-func (l links) file(id facts.ID) facts.ID {
-	for id.Grain() == facts.GrainSymbol {
-		part, held := l.m.Part(id)
-		if !held || part.In.IsZero() {
-			break
-		}
-		id = part.In
-	}
-	return id
 }
 
 // explain says something on the map ties two files: a link between them, or

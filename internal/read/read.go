@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/orchard-suite/caliper/internal/cache"
@@ -29,6 +30,10 @@ type Reader struct {
 	// the repository is hosted, and nil when that is nothing. It is part of
 	// what the answer is cached under.
 	Given func(ctx context.Context, repo *git.Repo) (string, error)
+	// Past says the answer is of the commits before too. What nobody
+	// committed yet is no change, so for a working tree such a reader is asked
+	// about HEAD, and its facts are carried over.
+	Past bool
 	// Read answers the reader's own facts. They may name the repository and
 	// its files without adding them.
 	Read func(ctx context.Context, repo *git.Repo, commit string) (*facts.Map, error)
@@ -38,6 +43,9 @@ type Reader struct {
 type Checkout struct {
 	repo  *git.Repo
 	cache *cache.Cache
+	// head and edits are set where this reads a working tree with edits: the
+	// commit it is checked out at, and the made-up one that holds the edits.
+	head, edits string
 }
 
 // Open finds the repository a directory is in. Its cache sits in its git
@@ -48,7 +56,7 @@ func Open(ctx context.Context, dir string) (*Checkout, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Checkout{repo, cache.At(CacheDir(repo))}, nil
+	return &Checkout{repo: repo, cache: cache.At(CacheDir(repo))}, nil
 }
 
 // CacheDir is where a repository's cache is. Deleting it changes no answer.
@@ -57,6 +65,35 @@ func CacheDir(repo *git.Repo) string { return filepath.Join(repo.CommonDir(), "c
 // Commit answers the full id of the commit a revision names.
 func (c *Checkout) Commit(ctx context.Context, rev string) (string, error) {
 	return c.repo.Commit(ctx, rev)
+}
+
+// Working is a repository's working tree, ready to read.
+type Working struct {
+	*Checkout
+	// Commit names it: HEAD when nothing was edited, and a commit only this
+	// Checkout can read when something was.
+	Commit string
+	// Edited says it holds something HEAD does not.
+	Edited bool
+	// Close must be called when nothing more is read.
+	Close func() error
+}
+
+// Working reads the working tree as a commit would take it: every edit and
+// each new file git does not ignore. The repository is not touched. Where
+// there is no working tree, it answers HEAD.
+func (c *Checkout) Working(ctx context.Context) (*Working, error) {
+	w, err := c.repo.Working(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := *c
+	now.repo = w.Repo
+	edited := w.Commit != w.Head
+	if edited {
+		now.head, now.edits = w.Head, w.Commit
+	}
+	return &Working{&now, w.Commit, edited, w.Close}, nil
 }
 
 // Shallow says the clone's history is cut off, so its older changes are not
@@ -77,17 +114,7 @@ func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*fact
 		return nil, err
 	}
 	for _, r := range readers {
-		key := []string{"reader", r.Name, strconv.Itoa(r.Version), commit}
-		if r.Given != nil {
-			given, err := r.Given(ctx, c.repo)
-			if err != nil {
-				return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
-			}
-			key = append(key, given)
-		}
-		got, err := cached(c, key,
-			facts.Decode, (*facts.Map).Encode,
-			func() (*facts.Map, error) { return r.Read(ctx, c.repo, commit) })
+		got, err := c.ask(ctx, r, commit)
 		if err != nil {
 			return nil, fmt.Errorf("the %s reader: %w", r.Name, err)
 		}
@@ -99,6 +126,27 @@ func (c *Checkout) At(ctx context.Context, rev string, readers ...Reader) (*fact
 		return nil, err
 	}
 	return m, nil
+}
+
+// ask answers one reader's own facts of a commit.
+func (c *Checkout) ask(ctx context.Context, r Reader, commit string) (*facts.Map, error) {
+	if r.Past && c.edits != "" && commit == c.edits {
+		m, err := c.ask(ctx, r, c.head)
+		if err != nil {
+			return nil, err
+		}
+		return c.Carry(ctx, m, c.head, commit)
+	}
+	key := []string{"reader", r.Name, strconv.Itoa(r.Version), commit}
+	if r.Given != nil {
+		given, err := r.Given(ctx, c.repo)
+		if err != nil {
+			return nil, err
+		}
+		key = append(key, given)
+	}
+	return cached(c, key, facts.Decode, (*facts.Map).Encode,
+		func() (*facts.Map, error) { return r.Read(ctx, c.repo, commit) })
 }
 
 // files is the map every reader adds to: the repository and its files.
@@ -142,9 +190,13 @@ func (c *Checkout) Carry(ctx context.Context, m *facts.Map, from, to string) (*f
 // cached answers from the cache, or works the answer out and keeps it. The
 // key must hold everything the answer follows from; where the clone's
 // history is cut off is added to it here. An entry that does not read back
-// is worked out again.
+// is worked out again. What follows from edits is never kept: the next edit
+// would leave it behind.
 func cached[T any](c *Checkout, key []string, decode func([]byte) (T, error), encode func(T) ([]byte, error), work func() (T, error)) (T, error) {
 	var none T
+	if c.edits != "" && slices.Contains(key, c.edits) {
+		return work()
+	}
 	boundary, err := c.repo.Boundary()
 	if err != nil {
 		return none, err

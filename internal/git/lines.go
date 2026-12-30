@@ -72,7 +72,7 @@ func (r *Repo) each(ctx context.Context, commit string, want func(path string) b
 	}
 	out, in := io.Pipe()
 	go func() {
-		in.CloseWithError(pipe(ctx, []byte(ask.String()), in, r.args([]string{"cat-file", "--batch", "--buffer"})...))
+		in.CloseWithError(pipe(ctx, r.env, []byte(ask.String()), in, r.args([]string{"cat-file", "--batch", "--buffer"})...))
 	}()
 	defer out.Close()
 	from := bufio.NewReaderSize(out, 1<<16)

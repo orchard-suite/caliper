@@ -156,6 +156,19 @@ func (m *Map) Part(id ID) (Part, bool) {
 	return Part{ID: id, In: in}, held
 }
 
+// Holder answers the file a symbol is in, or its unit where the map names no
+// file for it. Any other part answers for itself.
+func (m *Map) Holder(id ID) ID {
+	for id.grain == GrainSymbol {
+		in := m.parts[id]
+		if in.IsZero() {
+			break
+		}
+		id = in
+	}
+	return id
+}
+
 // Links are every link.
 func (m *Map) Links() []Link { return byName(m.links) }
 

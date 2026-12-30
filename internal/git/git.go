@@ -17,13 +17,15 @@ import (
 
 // Repo is one git repository, read through any of its worktrees.
 type Repo struct {
-	dir    string // this worktree's git directory
-	common string // the directory every worktree of the repository shares
+	dir    string   // this worktree's git directory
+	common string   // the directory every worktree of the repository shares
+	start  string   // the directory it was found from
+	env    []string // what git's environment holds besides Env
 }
 
 // Open finds the repository a directory is in.
 func Open(ctx context.Context, dir string) (*Repo, error) {
-	out, err := run(ctx, nil, "-C", dir, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
+	out, err := run(ctx, nil, nil, "-C", dir, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +33,7 @@ func Open(ctx context.Context, dir string) (*Repo, error) {
 	if !found {
 		return nil, fmt.Errorf("git: %s has no git directory", dir)
 	}
-	return &Repo{dir: strings.TrimRight(gitDir, "\r"), common: common}, nil
+	return &Repo{dir: strings.TrimRight(gitDir, "\r"), common: common, start: dir}, nil
 }
 
 // CommonDir is the git directory every worktree of the repository shares.
@@ -109,23 +111,24 @@ func (r *Repo) Read(ctx context.Context, commit, path string) ([]byte, error) {
 // git runs one command on the repository. It runs in the git directory, so
 // no file in the directory Caliper was started in changes the answer.
 func (r *Repo) git(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
-	return run(ctx, stdin, r.args(args)...)
+	return run(ctx, r.env, stdin, r.args(args)...)
 }
 
 func (r *Repo) args(args []string) []string {
 	return append([]string{"-C", r.dir, "--git-dir=" + r.dir, "--no-replace-objects"}, args...)
 }
 
-func run(ctx context.Context, stdin []byte, args ...string) ([]byte, error) {
+func run(ctx context.Context, env []string, stdin []byte, args ...string) ([]byte, error) {
 	var stdout bytes.Buffer
-	err := pipe(ctx, stdin, &stdout, args...)
+	err := pipe(ctx, env, stdin, &stdout, args...)
 	return stdout.Bytes(), err
 }
 
-// pipe runs git and hands what it prints to stdout as it comes.
-func pipe(ctx context.Context, stdin []byte, stdout io.Writer, args ...string) error {
+// pipe runs git and hands what it prints to stdout as it comes. env adds to
+// the environment git runs in.
+func pipe(ctx context.Context, env []string, stdin []byte, stdout io.Writer, args ...string) error {
 	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Env = Env()
+	cmd.Env = append(Env(), env...)
 	cmd.Stdin = bytes.NewReader(stdin)
 	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = stdout, &stderr
