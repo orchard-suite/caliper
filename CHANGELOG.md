@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.15](https://github.com/orchard-suite/caliper/compare/v0.0.14...v0.0.15) (2026-12-30)
+
+### Bug Fixes
+
+* **caliper:** map providers a root never requires ([4e4f3bf](https://github.com/orchard-suite/caliper/commit/4e4f3bf169291966f53c384996d9120b9dd7cd67))
+
 ## [0.0.14](https://github.com/orchard-suite/caliper/compare/v0.0.13...v0.0.14) (2026-12-30)
 
 ### Features
