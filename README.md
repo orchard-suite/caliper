@@ -23,7 +23,8 @@ sign-in.
 many commits touched a module times how many lines it holds now, so what is
 big and changes often comes first. A module is the package a reader named.
 Where no reader knows the language, it is a directory and the files right in
-it. Every commit counts, and counts once for each module it touched.
+it. So it is in TypeScript too, where one package may be the whole system.
+Every commit counts, and counts once for each module it touched.
 
 `caliper shape` answers one number, the change spread: how many modules a
 typical change touches. When it is high, or it grows, the lines between the
@@ -38,10 +39,12 @@ from the repository's root. Two files often change together when at least 5
 commits touched both, and those are at least half of the commits that
 touched either. A commit of more than 50 files pairs nothing, and neither
 does a rename. A pair is left out when a link joins the two files or the
-packages they are in, or when they are in one package. Links come from the
-readers of each language. Until one reads yours, every pair is listed, and
-the answer says so. The count means the same at every commit, so `--at`
-compares a repository with its own past.
+packages they are in, or when they are in one package. In TypeScript, where
+a package may be the whole system and each file names the files it uses, only
+a link between the two explains them. Links come from the readers of each
+language. Until one reads yours, every pair is listed, and the answer says
+so. The count means the same at every commit, so `--at` compares a
+repository with its own past.
 
 A command that reads the map takes `--at <commit>`, any commit in place of
 the checkout's own, and `--repo <directory>`, a repository in place of the
@@ -100,6 +103,19 @@ a larger file. Caliper keeps no list of its own.
 - root: github/acme/infra/network
 - root: github/acme/infra/apps/shop
 ```
+
+The TypeScript reader names every package of a TypeScript or JavaScript
+repository, the files in each, which files are tests, and what each file
+imports: by `import`, `export from`, `import()`, `require()`, a type, or a
+reference path. An import leads to the file it means, through workspaces, the
+paths of a `tsconfig.json`, and a package's `exports`. It leads to the
+package where the file is a built one the commit does not hold. A third-party package is a part
+too, and so is a module Node or Bun brings, under a toolchain of its own. A
+package goes by its name, and by its directory when it sits inside another
+package that does not join it to its workspace. An import of a file the
+commit does not hold, such as a generated one, is left out. The reader works
+on the committed text alone: it needs no Node, installs nothing, and checks
+no types.
 
 What git can answer again is cached in the clone's git directory, under
 `caliper/cache`. Deleting it changes no answer.

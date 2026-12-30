@@ -66,6 +66,14 @@ features:
   status: released
   since: 0.0.9
   doc: caliper/domains-and-features#terraform
+# Plumbing: every command that reads the map asks it, and it has no door of
+# its own.
+- id: typescript
+  title: TypeScript reader
+  domain: readers
+  status: released
+  since: 0.0.10
+  doc: caliper/domains-and-features#typescript
 - id: hot
   title: Hot spots
   domain: history
