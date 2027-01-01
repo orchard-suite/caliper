@@ -20,7 +20,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/hub` | What a push to an Orrery hub holds, and the client that sends it. The only code that reaches a network |
 | `internal/sarif` | Writes what the gate found, and what the AI reviewer did, in SARIF, the standard format for findings |
 | `internal/review` | The engine behind the AI reviewer: holds each claim of a model to the code, settles it by what a second model said, and says which parts were read and which are due. It calls no model |
-| `skills/security-review` | The skill, the two prompts that are the reviewer's method, and the script that runs both models |
+| `skills/security-review` | The skill, the two prompts that are the reviewer's method, the script that runs both models, and the one that runs the scanner to prove a rule |
 | `internal/grade` | The engine that scores checkers on flaws whose answers are known: reads the case files, finds each answer in the code, and holds findings against them |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
@@ -187,6 +187,12 @@ meets first:
   the program. What a model says is a claim: `review.Start` holds each step to
   the code of the commit, and `Settle` takes a claim as proved wrong only on a
   line that is there. A claim that fails is counted and never shown.
+- A finding's name (`Claim.Name`) is worked out once and kept, since rules in
+  other repositories hold it. Never work it out another way, or from the code as
+  it now is.
+- A rule for a fixed flaw is proved by `review.Prove` alone, from what
+  `skills/security-review/rule.sh` had the scanner find on two commits. What the
+  scanner could not read, or was told to keep quiet about, is never a pass.
 - The reviewer's two prompts are its method. A change to either raises
   `review.Method`, which a test asks for, and makes every part due again. Score
   it on the known flaws test before it lands.

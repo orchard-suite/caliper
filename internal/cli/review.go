@@ -94,7 +94,8 @@ func runReview(c *call) int {
 				return err
 			}
 		}
-		head, rows = reviewHead(t, m, record), reviewRows(m, record, review.Parts(m, changed))
+		files := t.filesAt(checkout, t.commit)
+		head, rows = reviewHead(t, m, record, files), reviewRows(m, record, files, review.Parts(m, changed))
 		return nil
 	})
 	if err != nil {
@@ -253,7 +254,12 @@ func (t *target) settle(c *read.Checkout, r *review.Review, files review.Files, 
 			second = &pass
 		}
 	}
-	record := r.Settle(second, files)
+	record := r.Settle(second, files, func(commit string) review.Files {
+		if _, err := c.Commit(t.call.ctx, commit); err != nil {
+			return nil
+		}
+		return t.filesAt(c, commit)
+	})
 	return &record, nil
 }
 
@@ -297,7 +303,7 @@ func dueRows(due []review.Due, known bool) []string {
 	return slices.Compact(rows)
 }
 
-func reviewHead(t *target, m *facts.Map, r *review.Record) string {
+func reviewHead(t *target, m *facts.Map, r *review.Record, files review.Files) string {
 	var b strings.Builder
 	entries, unsure := 0, 0
 	read := false
@@ -326,6 +332,14 @@ func reviewHead(t *target, m *facts.Map, r *review.Record) string {
 	default:
 		fmt.Fprintf(&b, "%d found, %d unsure, and %d proved wrong. Requests enter at %s it read.\n",
 			len(r.Of(review.Found)), len(r.Of(review.Unsure)), len(r.Of(review.Wrong)), count(len(r.Entries), "place", "places"))
+		if fixed := r.Of(review.Fixed); len(fixed) > 0 {
+			bare := len(slices.DeleteFunc(fixed, func(c review.Settled) bool { return c.Ruled(files) }))
+			fmt.Fprintf(&b, "%d fixed", len(fixed))
+			if bare > 0 {
+				fmt.Fprintf(&b, ", %d with no scanner rule to stop its return", bare)
+			}
+			b.WriteString(".\n")
+		}
 		if r.Unproven > 0 {
 			fmt.Fprintf(&b, "The last review left out %s the code does not bear out.\n", count(r.Unproven, "claim", "claims"))
 		}
@@ -358,9 +372,18 @@ func placeText(file string, first, last int) string {
 	return fmt.Sprintf("%s:%d", file, first)
 }
 
-// claimRows are one claim, as one row, so a page never cuts it in two.
-func claimRow(c review.Settled) string {
-	rows := []string{fmt.Sprintf("  %s %s  %s", c.Rule(), placeText(c.At.File, c.At.First, c.At.Last), c.Says)}
+// claimRow is one claim, as one row, so a page never cuts it in two.
+func claimRow(c review.Settled, files review.Files) string {
+	rows := []string{fmt.Sprintf("  %s %s  %s", c.Claim.Rule(), placeText(c.At.File, c.At.First, c.At.Last), c.Says), "    name: " + c.Name}
+	switch {
+	case c.Ruled(files):
+		rows = append(rows, "    rule: "+c.Rule.File)
+	case c.State == review.Fixed || c.Changed():
+		rows = append(rows, "    rule: none yet")
+	}
+	if c.State == review.Fixed {
+		return strings.Join(append(rows, "    fixed: "+c.Why), "\n")
+	}
 	if c.State != review.Wrong {
 		var steps []string
 		for _, s := range c.Path {
@@ -377,17 +400,20 @@ func claimRow(c review.Settled) string {
 	return strings.Join(rows, "\n")
 }
 
-func reviewRows(m *facts.Map, r *review.Record, parts []review.Part) []string {
+func reviewRows(m *facts.Map, r *review.Record, files review.Files, parts []review.Part) []string {
 	var rows []string
 	if r != nil {
 		for _, s := range []struct {
 			state review.State
 			title string
-		}{{review.Found, "found"}, {review.Unsure, "unsure"}, {review.Wrong, "proved wrong"}} {
+		}{{review.Found, "found"}, {review.Unsure, "unsure"}, {review.Wrong, "proved wrong"}, {review.Fixed, "fixed"}} {
 			of := r.Of(s.state)
+			if s.state == review.Fixed && len(of) == 0 {
+				continue
+			}
 			rows = append(rows, fmt.Sprintf("%s (%d)", s.title, len(of)))
 			for _, c := range of {
-				rows = append(rows, claimRow(c))
+				rows = append(rows, claimRow(c, files))
 			}
 		}
 		rows = append(rows, fmt.Sprintf("where requests enter (%d)", len(r.Entries)))

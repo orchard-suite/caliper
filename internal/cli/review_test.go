@@ -237,7 +237,7 @@ func TestAChangeToWhereRequestsEnterMakesAReviewDue(t *testing.T) {
 	says(t, shown(t, r), "0 found, 1 unsure", "the code on its path changed since it was read", "1 changed since")
 
 	first := spoken(t, r.Dir, found(), "main.go", "store/store.go", "web/hook.go")
-	says(t, shown(t, r, "--claims", first), "0 found, 0 unsure", "It ended 1 earlier claim whose code had changed")
+	says(t, shown(t, r, "--claims", first), "0 found, 0 unsure", "1 fixed, 1 with no scanner rule to stop its return", "rule: none yet")
 	if got := shown(t, r, "--due"); got != "" {
 		t.Errorf("after the review, %q is due", got)
 	}

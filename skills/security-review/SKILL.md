@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Review a system's code for security flaws with an AI reviewer that proves each one, and keep what it found with Caliper. Use when someone asks for a security review, a vulnerability or exploit hunt, or what an attacker could do here; when a schedule calls for one; when a change touches where requests enter (a route, a handler, a controller, a web hook, a queue consumer, sign-in, or a permission check); when `caliper check` says code that requests reach has changed since it was reviewed; and when asked which parts were reviewed, when, and what is unsure.
+description: Review a system's code for security flaws with an AI reviewer that proves each one, and keep what it found with Caliper. Use when someone asks for a security review, a vulnerability or exploit hunt, or what an attacker could do here; when a schedule calls for one; when a change touches where requests enter (a route, a handler, a controller, a web hook, a queue consumer, sign-in, or a permission check); when `caliper check` says code that requests reach has changed since it was reviewed; when a security flaw was fixed, to write the scanner rule that stops its return; and when asked which parts were reviewed, when, and what is unsure.
 ---
 
 # Review a system for security flaws
@@ -71,5 +71,72 @@ the same command in a clone that stays:
   call a system secure because nothing was found.
 - Never quote a secret. Say where it sits, and that it must be replaced.
 
-To fix one, fix the cause at the place it names, commit, and run it again with
-`--due`.
+## Fix one, and write its rule
+
+Fix the cause at the place it names, and commit. Then write a rule for the
+repository's own scanner, in the same piece of work. A model may not find the
+flaw twice, and a rule finds what it says every time. This costs nothing.
+
+1. Take the finding's `name` from `caliper review`. Do this for each finding you
+   fixed, and for each one that says `rule: none yet`. A finding you just fixed
+   reads as unsure, since its code changed. It stays so until the next review
+   reads the code again and calls it fixed. The rule does not wait for that.
+2. Find the folder of rules that the repository's own check has its scanner
+   read, such as `rules/`. Write the rule there, in a file named for the flaw's
+   shape. With no scanner yet, `caliper checkers` names the free ones and how
+   to add one.
+3. Say the shape of the flaw, not its one line: any value of a request that
+   reaches the text of a query, or every handler that reads an order without
+   asking who calls. Name no variable that the next author would name
+   otherwise. Name the finding in the rule. This one is for Opengrep:
+
+   ```yaml
+   rules:
+     - id: request-in-query-text
+       mode: taint
+       languages: [go]
+       severity: ERROR
+       message: A request's value is joined into the text of a query. Pass it as an argument.
+       metadata: { category: security, cwe: ["CWE-89"], finding: CWE-89-1a2b3c4d5e6f }
+       options: { interfile: true }
+       pattern-sources:
+         - pattern: "($R : *http.Request)"
+       pattern-sinks:
+         - patterns:
+             - pattern-either:
+                 - pattern: $DB.Query($TEXT, ...)
+                 - pattern: $DB.QueryRow($TEXT, ...)
+                 - pattern: $DB.Exec($TEXT, ...)
+             - focus-metavariable: $TEXT
+   ```
+
+   Opengrep follows a value into another file only with `interfile: true` in the
+   rule and `--enable-interfile` on the command line, and even then it loses
+   some calls.
+4. Prove it, with the commit that fixed the flaw:
+
+   ```sh
+   bash "<this folder>/rule.sh" --finding CWE-89-1a2b3c4d5e6f --fix HEAD rules/request-in-query-text.yaml
+   ```
+
+   It runs the scanner on the commit before the fix and on the fix. It refuses a
+   rule that misses the flaw or still finds something, and says what. Mend the
+   rule and run it again. When what it still finds is the same flaw in another
+   place, fix that too, and name the commit before the first fix with
+   `--before`. `--help` lists the rest: another scanner, and a flaw that someone
+   else found.
+5. That proves the rule on one flaw only. Outside the repository, write the flaw
+   the two or three other ways the next author might, such as in another handler,
+   in another file, or with a format call, and one safe way beside them. Scan
+   those with the rule. Widen it where it misses one, and prove it again. Say in
+   the rule what it cannot see.
+6. When `rule.sh` says no law holds the scanner, nothing stops the flaw's return
+   yet. Add the law it names, whose `from` is an `escape`: the finding. Where
+   laws need their owner's yes, ask for it.
+7. Commit the rule, and run the repository's own check. Then bring the flaw back
+   in a scratch clone and run that check there. It must stop, and name the rule.
+   When it passes, its scan does not read the rule.
+
+Some flaws no rule can say, such as a limit nobody set. Never bend a rule until
+it only matches the old text. Say that no rule holds it, so the reviewer is
+what watches for it.

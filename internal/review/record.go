@@ -21,6 +21,8 @@ const (
 	Unsure State = "unsure"
 	// Wrong is one a guard in the code proves wrong.
 	Wrong State = "wrong"
+	// Fixed is one that was found, and whose code then changed or got a guard.
+	Fixed State = "fixed"
 )
 
 // Settled is a claim the code bears out, and what became of it.
@@ -29,8 +31,13 @@ type Settled struct {
 	State State `json:"state"`
 	// Why is what the second model said, or why the claim is unsure.
 	Why string `json:"why,omitempty"`
-	// Guard is the line that proves a claim wrong.
+	// Guard is the line that proves a claim wrong, or that fixed it.
 	Guard *Step `json:"guard,omitempty"`
+	// Stood is the last commit a second pass found it at, and empty when none
+	// ever did.
+	Stood string `json:"stood,omitempty"`
+	// Rule is the scanner rule that was proved to find it.
+	Rule *Rule `json:"scanner_rule,omitempty"`
 }
 
 // Look is the last time a file was read.
@@ -139,15 +146,23 @@ func Start(p Pass, was *Record, m *facts.Map, files Files, commit string, when i
 		}
 		r.asked = append(r.asked, Settled{Claim: held, State: Unsure, Why: "no second pass settled it"})
 	}
-	fresh := slices.Clone(r.asked)
+	fresh := r.asked
 	if was != nil {
 		for _, c := range was.Claims {
+			again := slices.IndexFunc(fresh, func(n Settled) bool { return same(n.Claim, c.Claim) })
 			switch {
-			case slices.ContainsFunc(fresh, func(n Settled) bool { return same(n.Claim, c.Claim) }):
-				// The new claim says it again.
+			case c.State == Fixed:
+				// What is fixed stays told, and a like claim now is another one.
+				r.record.Claims = append(r.record.Claims, c)
+			case again >= 0:
+				// The new claim says it again, so it is the same one.
+				fresh[again].Name, fresh[again].Stood, fresh[again].Rule = c.Name, c.Stood, c.Rule
 			case !read[c.At.File]:
 				r.record.Claims = append(r.record.Claims, c)
 			case c.State == Wrong:
+				r.record.Claims = append(r.record.Claims, c)
+			case c.Changed():
+				c.State, c.Why = Fixed, "the code on its path changed, and a review that read it again did not find it"
 				r.record.Claims = append(r.record.Claims, c)
 			case stale(c):
 				r.record.Ended++
@@ -169,8 +184,9 @@ func Start(p Pass, was *Record, m *facts.Map, files Files, commit string, when i
 	slices.SortFunc(r.record.Looks, func(a, b Look) int { return strings.Compare(a.File, b.File) })
 	linked := links(m)
 	for i, c := range r.asked {
+		r.asked[i].Claim = c.Claim.named()
 		q := Question{ID: fmt.Sprintf("F%d", i+1), Claim: c.Claim}
-		q.Path = slices.Clone(c.Path)
+		q.Name, q.Path = "", slices.Clone(c.Path)
 		for j, s := range q.Path {
 			text, _ := files(s.File)
 			q.Path[j].Code, q.Path[j].Print = strings.TrimSpace(strings.Split(text, "\n")[s.Line-1]), ""
@@ -192,8 +208,9 @@ func same(a, b Claim) bool {
 // Settle answers the record once the second pass spoke. A claim is proved
 // wrong only by a line that is in the code. What the pass left out, or said
 // with no such line, is unsure and never gone. second is nil when there was no
-// second pass, and then every claim is unsure.
-func (r *Review) Settle(second *Pass, files Files) Record {
+// second pass, and then every claim is unsure. then answers the files of an
+// older commit, and nil when this clone does not hold it.
+func (r *Review) Settle(second *Pass, files Files, then func(commit string) Files) Record {
 	out := r.record
 	out.Claims = slices.Clone(out.Claims)
 	said := map[string]Verdict{}
@@ -211,7 +228,7 @@ func (r *Review) Settle(second *Pass, files Files) Record {
 		case !held:
 			c.State, c.Why = Unsure, "no second pass settled it"
 		case v.Word == saysStands:
-			c.State, c.Why, c.Guard = Found, why, nil
+			c.State, c.Why, c.Guard, c.Stood = Found, why, nil, out.Commit
 		case v.Word == saysWrong && v.Guard != nil:
 			guard, err := v.Guard.hold(files)
 			if err != nil {
@@ -220,6 +237,9 @@ func (r *Review) Settle(second *Pass, files Files) Record {
 			}
 			guard.Does = plain(guard.Does, secrets)
 			c.State, c.Why, c.Guard = Wrong, why, &guard
+			if c.Stood != "" && c.Stood != out.Commit && isNew(guard, then(c.Stood)) {
+				c.State = Fixed
+			}
 		case v.Word == saysWrong:
 			c.State, c.Why = Unsure, "the second pass called it wrong and named no guard: "+why
 		default:
@@ -230,9 +250,23 @@ func (r *Review) Settle(second *Pass, files Files) Record {
 	return out
 }
 
+// isNew says a guard was not there at an older commit, so someone put it there.
+// One that was is no fix: the second model only now saw it.
+func isNew(guard Step, then Files) bool {
+	if then == nil {
+		return false
+	}
+	_, there := guard.again(then)
+	return !there
+}
+
 // changed is why a claim is unsure once the code on its path is not what it
 // was.
 const changed = "the code on its path changed since it was read"
+
+// Changed says the claim was found, and its code has changed since. That may
+// have fixed it.
+func (c Settled) Changed() bool { return stale(c) && c.Stood != "" }
 
 func stale(c Settled) bool { return c.State == Unsure && c.Why == changed }
 
@@ -257,32 +291,32 @@ func (r Record) At(commit string, next func(path string) (string, bool), files F
 		}
 	}
 	for _, c := range r.Claims {
-		file, held := next(c.At.File)
-		if !held {
+		if _, held := next(c.At.File); !held {
+			if c.State == Fixed {
+				out.Claims = append(out.Claims, c)
+			}
 			continue // the flaw went with the file
 		}
-		c.At.File = file
-		c.Path = slices.Clone(c.Path)
-		whole := true
-		for i, s := range c.Path {
-			file, held := next(s.File)
-			if whole = whole && held; held {
-				c.Path[i].File = file
-			}
-		}
-		if whole {
-			c.Claim, whole = c.Claim.again(files)
-		}
-		if whole && c.State == Wrong {
+		var whole bool
+		c.Claim, whole = c.Claim.on(next, files)
+		guarded := false
+		if c.Guard != nil {
 			guard := *c.Guard
 			if file, held := next(guard.File); held {
 				guard.File = file
-				guard, held = guard.again(files)
-				c.Guard, whole = &guard, held
-			} else {
-				whole = false
+				guard, guarded = guard.again(files)
+				c.Guard = &guard
 			}
-			if !whole {
+		}
+		if c.State == Fixed {
+			if whole && !guarded {
+				c.State, c.Why, c.Guard = Unsure, "it was fixed, and the code it was found in is back", nil
+			}
+			out.Claims = append(out.Claims, c)
+			continue
+		}
+		if whole && c.State == Wrong {
+			if !guarded {
 				c.State, c.Why, c.Guard = Unsure, "the guard that proved it wrong is gone", nil
 				out.Claims = append(out.Claims, c)
 				continue
@@ -294,6 +328,26 @@ func (r Record) At(commit string, next func(path string) (string, bool), files F
 		out.Claims = append(out.Claims, c)
 	}
 	return out
+}
+
+// on carries a claim to another commit, where next answers where each file is.
+// It is false when the code on its path is not there as it was.
+func (c Claim) on(next func(path string) (string, bool), files Files) (Claim, bool) {
+	c.Path = slices.Clone(c.Path)
+	file, whole := next(c.At.File)
+	if whole {
+		c.At.File = file
+	}
+	for i, s := range c.Path {
+		file, held := next(s.File)
+		if whole = whole && held; held {
+			c.Path[i].File = file
+		}
+	}
+	if !whole {
+		return c, false
+	}
+	return c.again(files)
 }
 
 // Facts answers what the record says as facts: which files were read, and how
@@ -311,7 +365,7 @@ func (r Record) Facts(m *facts.Map) (*facts.Map, error) {
 		case c.State == Unsure:
 			unsure[c.At.File]++
 		case c.State == Found && on(m, id):
-			errs = append(errs, out.AddFinding(facts.Finding{Part: id, Checker: facts.Reviewer, Rule: c.Rule(), Count: 1, Reader: reader}))
+			errs = append(errs, out.AddFinding(facts.Finding{Part: id, Checker: facts.Reviewer, Rule: c.Claim.Rule(), Count: 1, Reader: reader}))
 		}
 	}
 	for _, l := range r.Looks {
@@ -344,10 +398,11 @@ func Parse(text []byte) (*Record, error) {
 	if err := json.Unmarshal(text, &r); err != nil {
 		return nil, err
 	}
-	for _, c := range r.Claims {
+	for i, c := range r.Claims {
 		if len(c.Weaknesses) == 0 || len(c.Path) == 0 || c.State == Wrong && c.Guard == nil {
 			return nil, errors.New("a claim in it is not whole")
 		}
+		r.Claims[i].Claim = c.Claim.named() // an older record names none
 	}
 	return &r, nil
 }

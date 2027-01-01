@@ -26,6 +26,10 @@ type checked struct {
 	// gave a rule up.
 	doubts  int
 	results []result
+	// notes are what it said of those doubts, in its own words.
+	notes []string
+	// quiet are the results it was told to keep quiet about.
+	quiet []result
 	// looks are the parts the run says it read, which only Caliper's own
 	// reviewer writes.
 	looks []facts.Look
@@ -147,6 +151,9 @@ func readSarif(text []byte) ([]checked, error) {
 		}
 		for _, i := range run.Invocations {
 			c.doubts += len(i.Notes)
+			for _, n := range i.Notes {
+				c.notes = append(c.notes, noteText(n))
+			}
 			if i.Succeeded != nil && !*i.Succeeded {
 				return nil, fmt.Errorf("%s says its run failed, so what it found is not all there is", c.checker)
 			}
@@ -159,6 +166,8 @@ func readSarif(text []byte) ([]checked, error) {
 			for _, r := range *run.Results {
 				if r.stands() {
 					c.results = append(c.results, run.result(r, about))
+				} else if r.quieted() {
+					c.quiet = append(c.quiet, run.result(r, about))
 				}
 			}
 		}
@@ -179,6 +188,26 @@ func (r sarifResult) stands() bool {
 		}
 	}
 	return len(r.Suppressions) == 0
+}
+
+// quieted says it would stand, had nobody told the checker to keep quiet.
+func (r sarifResult) quieted() bool {
+	r.Suppressions = nil
+	return r.stands()
+}
+
+// noteText is what a checker says of a doubt, and all of it when its words sit
+// where the format does not put them.
+func noteText(note json.RawMessage) string {
+	var n struct {
+		Message struct {
+			Text string `json:"text"`
+		} `json:"message"`
+	}
+	if json.Unmarshal(note, &n) != nil || n.Message.Text == "" {
+		return string(note)
+	}
+	return n.Message.Text
 }
 
 func (run sarifRun) result(r sarifResult, about map[string][]int) result {
@@ -277,6 +306,40 @@ func Report(text []byte) (named []Named, doubts int, err error) {
 		return nil, 0, errors.New("it lists no results, so nothing was checked")
 	}
 	return named, doubts, nil
+}
+
+// Scan is all one checker left of one tree.
+type Scan struct {
+	Checker string
+	// Found are the lines of each thing it says is wrong, and Quiet of each it
+	// was told to say nothing of.
+	Found, Quiet [][]Lines
+	// Doubts are what it said of a part it could not read or a rule it gave up.
+	Doubts []string
+}
+
+// Scans reads what each checker in a findings file left. One that lists no
+// results is not among them, since what it would find is not known.
+func Scans(text []byte) ([]Scan, error) {
+	runs, err := readSarif(text)
+	if err != nil {
+		return nil, err
+	}
+	var out []Scan
+	for _, run := range runs {
+		if !run.reported {
+			continue
+		}
+		s := Scan{Checker: run.checker, Doubts: run.notes}
+		for _, r := range run.results {
+			s.Found = append(s.Found, r.steps)
+		}
+		for _, r := range run.quiet {
+			s.Quiet = append(s.Quiet, r.steps)
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 // rule answers a result's rule by its id, or by its place in the list of the
