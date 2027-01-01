@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.23](https://github.com/orchard-suite/caliper/compare/v0.0.22...v0.0.23) (2027-01-01)
+
+### Features
+
+* **caliper:** hold what a checker finds with one kind of law ([a730a2b](https://github.com/orchard-suite/caliper/commit/a730a2b50f773ee4189389409adb0a1a0203c593))
+
 ## [0.0.22](https://github.com/orchard-suite/caliper/compare/v0.0.21...v0.0.22) (2027-01-01)
 
 ### Features
