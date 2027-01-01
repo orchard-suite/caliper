@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.26](https://github.com/orchard-suite/caliper/compare/v0.0.25...v0.0.26) (2027-01-01)
+
+### Features
+
+* **caliper:** score checkers on known flaws ([b36803a](https://github.com/orchard-suite/caliper/commit/b36803af407b056b1adfa0a04408e8c0af431440))
+
 ## [0.0.25](https://github.com/orchard-suite/caliper/compare/v0.0.24...v0.0.25) (2027-01-01)
 
 ### Features
