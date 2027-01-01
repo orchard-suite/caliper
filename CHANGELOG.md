@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.24](https://github.com/orchard-suite/caliper/compare/v0.0.23...v0.0.24) (2027-01-01)
+
+### Features
+
+* **caliper:** name the free checkers that fit a repository ([b2a9cd1](https://github.com/orchard-suite/caliper/commit/b2a9cd121e497c572898d28d5479156063bb8725))
+
 ## [0.0.23](https://github.com/orchard-suite/caliper/compare/v0.0.22...v0.0.23) (2027-01-01)
 
 ### Features
