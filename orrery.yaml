@@ -226,6 +226,17 @@ features:
   doc: caliper/domains-and-features#known-flaws
   surfaces:
     commands: [caliper grade]
+# The skill security-review, which the plugin brings, runs the two models, and
+# the catalog has no kind of surface for a skill. The command checks what they
+# claim and shows what is known.
+- id: security-review
+  title: Security review
+  domain: reviewer
+  status: released
+  since: 0.0.28
+  doc: caliper/domains-and-features#security-review
+  surfaces:
+    commands: [caliper review]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

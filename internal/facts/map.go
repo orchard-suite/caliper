@@ -21,6 +21,7 @@ type Map struct {
 	coverage map[string]Coverage
 	owners   map[string]Owner
 	changes  map[string]Change
+	looks    map[string]Look
 }
 
 // New is an empty map.
@@ -33,6 +34,7 @@ func New() *Map {
 		coverage: map[string]Coverage{},
 		owners:   map[string]Owner{},
 		changes:  map[string]Change{},
+		looks:    map[string]Look{},
 	}
 }
 
@@ -47,6 +49,7 @@ func (m *Map) Clone() *Map {
 		coverage: maps.Clone(m.coverage),
 		owners:   maps.Clone(m.owners),
 		changes:  maps.Clone(m.changes),
+		looks:    maps.Clone(m.looks),
 	}
 }
 
@@ -271,6 +274,9 @@ func (m *Map) Check() error {
 	for _, f := range m.Owners() {
 		need(f.Part, f.Name())
 	}
+	for _, f := range m.Looks() {
+		need(f.Part, f.Name())
+	}
 	for _, f := range m.Changes() {
 		for _, t := range f.Files {
 			need(t.File, f.Name())
@@ -356,6 +362,7 @@ func (m *Map) Follow(next func(path string) (string, bool)) (*Carried, error) {
 	kept.Findings, lost.Findings = split(d.Findings, func(f *Finding) bool { return move(&f.Part) })
 	kept.Coverage, lost.Coverage = split(d.Coverage, func(f *Coverage) bool { return move(&f.Part) })
 	kept.Owners, lost.Owners = split(d.Owners, func(f *Owner) bool { return move(&f.Part) })
+	kept.Looks, lost.Looks = split(d.Looks, func(f *Look) bool { return move(&f.Part) })
 	kept.Changes, lost.Changes = split(d.Changes, func(f *Change) bool {
 		files, _ := split(f.Files, func(t *Touch) bool { return move(&t.File) })
 		if len(files) > 0 {
@@ -396,10 +403,13 @@ type document struct {
 	Coverage []Coverage `json:"coverage"`
 	Owners   []Owner    `json:"owners"`
 	Changes  []Change   `json:"changes"`
+	// Looks came later than the format. A map with none is written as it was
+	// before them, and an older Caliper reads past them, so the format stands.
+	Looks []Look `json:"looks,omitempty"`
 }
 
 func (m *Map) document() document {
-	return document{Format, m.Parts(), m.Links(), m.Measures(), m.Findings(), m.Coverage(), m.Owners(), m.Changes()}
+	return document{Format, m.Parts(), m.Links(), m.Measures(), m.Findings(), m.Coverage(), m.Owners(), m.Changes(), m.Looks()}
 }
 
 func (m *Map) addAll(d document) error {
@@ -411,6 +421,7 @@ func (m *Map) addAll(d document) error {
 		each(d.Coverage, m.AddCoverage),
 		each(d.Owners, m.AddOwner),
 		each(d.Changes, m.AddChange),
+		each(d.Looks, m.AddLook),
 	)
 }
 

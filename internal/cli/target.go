@@ -10,6 +10,7 @@ import (
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/read"
+	"github.com/orchard-suite/caliper/internal/review"
 )
 
 // target is what a command reads: a repository's working tree, or one of its
@@ -29,6 +30,12 @@ type target struct {
 	// can be large, and one that does not read stops the command, so only such
 	// an answer waits for it.
 	findings bool
+	// reviews says the answer tells of what the AI reviewer found or read.
+	// Nothing that stops a change sets it.
+	reviews bool
+	// record is the last review made in this clone as it stands at what was
+	// read, and nil when there is none or nothing asked for it.
+	record *review.Record
 	// onto is the commit a change lands on, for the gate alone: the one that
 	// ontoVar speaks for.
 	onto string
@@ -215,6 +222,11 @@ func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (
 	} else if t.findings {
 		if err := c.Findings(t.call.ctx, m, commit, t.call.getenv(findingsVar)); err != nil {
 			return nil, fmt.Errorf("the findings reader: %w", err)
+		}
+	}
+	if t.reviews {
+		if err := t.addReview(c, m, commit); err != nil {
+			return nil, err
 		}
 	}
 	if t.hints {

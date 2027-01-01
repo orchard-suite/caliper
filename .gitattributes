@@ -1,4 +1,5 @@
-# The launchers run as they are checked out, on every system.
+# The launchers and the skills ship as they are checked out, on every system.
 /bin/caliper text eol=lf
 *.sh text eol=lf
+/skills/** text eol=lf
 *.cmd text eol=crlf

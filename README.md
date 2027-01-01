@@ -49,6 +49,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper push` | Sends HEAD's numbers and laws to an Orrery catalog, after a landing |
+| `caliper review` | Shows what the AI reviewer found, what is unsure, and which parts it read |
 | `caliper grade` | Scores a code scanner, an AI reviewer, and both on flaws whose answers are known |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
@@ -304,8 +305,10 @@ On a [first run](#first-run), Caliper names free checkers to start with.
 Git cannot give those links and findings again, so a landing keeps them.
 `caliper keep` prints the text of a git note for HEAD: the links in
 `CALIPER_PLANS` and the findings in `CALIPER_FINDINGS`, bound to HEAD's tree.
-When only one is named, the other stays as it was last kept. It prints
-nothing when the last note still says the same, or when neither is named. It
+When only one is named, the other stays as it was last kept. It keeps what the
+[AI reviewer](#review-for-security-flaws) found and read too, where one ran in
+this clone. It prints nothing when the last note still says the same, or when
+there is nothing to keep. It
 signs and pushes nothing, since whoever lands
 holds the key. With release-damnit that is one line of
 `release-please-config.json`, and the note is signed and pushed in one act
@@ -717,6 +720,50 @@ repository's entry in the catalog.
 - Where the estate keeps its `sw_repository` in git, the hub takes no fields
   from a push. Add the ones `--print` lists there.
 
+## Review for security flaws
+
+A scanner matches rules. It does not know who may read an order. The plugin
+brings a skill, `security-review`, that has a model read the code as an attacker
+would and proves what it says. Ask an agent for a security review, or run the
+script beside the skill:
+
+```sh
+skills/security-review/review.sh --dollars 3          # all of it
+skills/security-review/review.sh --dollars 2 --due    # only what changed
+```
+
+1. A model starts where requests enter, follows each value and each caller to
+   the end, and claims what is wrong, with each step of the path.
+2. Caliper checks every step against the code of that commit. A claim with a
+   step that is not there is dropped, and only counted.
+3. A second model, in a fresh conversation, tries to prove each claim wrong. To
+   do so it must name the line that stops it, and Caliper checks that line too.
+4. What stands is found. What nobody settled is unsure. Both are kept.
+
+`caliper review` shows the result at no cost: what was found, what is unsure,
+what was proved wrong, where requests enter, and each part with the commit and
+the day it was last read. A part nobody read says `not read`.
+
+- It costs money, so it does not start without a cap. Each model may go a
+  little past its share before it stops. It needs Claude Code signed in, and
+  `bash`.
+- The models read a clean copy of the commit. They may read and search it, and
+  not write, run, or fetch anything.
+- Run it when you want one, or on a schedule that whoever answers for the
+  system sets. With `--due` it reads the entry points that lead to what
+  changed, and changed files nobody had read, and spends nothing when there are
+  none. `caliper check` says when a change makes a review due.
+- A finding stays until the code on its path changes or someone proves it wrong.
+  When the code changes, it is unsure until that file is read again.
+- The result is SARIF, under the name `caliper-reviewer`, in the clone's git
+  directory. `--sarif FILE` leaves a copy. `caliper keep` keeps the counts, the
+  rules, and what was read with each landing, for every clone. The words of each
+  finding stay in the clone that reviewed it.
+- It names where a secret sits and leaves out its value.
+- It is a model's word, so it stops no change, and no law may name it.
+- It misses things. The [known flaws test](#score-a-checker-on-known-flaws)
+  says how many, on your own code.
+
 ## Score a checker on known flaws
 
 How many real flaws does your code scanner find, and would an AI reviewer
@@ -727,7 +774,8 @@ scripts/known-flaws.sh --minutes 20 --dollars 5 known-flaws/made-up.yaml
 ```
 
 It runs the scanner alone as its rules ship, again with every rule that
-follows data told to follow it across files, and then a plain AI review. It
+follows data told to follow it across files, and then Caliper's own AI reviewer,
+as the plugin ships it. It
 scores each alone and both together, by language, and names what each missed.
 It fetches Opengrep and its open rules at one version each, and keeps them
 outside this repository. It needs `jq`, `perl`, Go, and Claude Code signed in.

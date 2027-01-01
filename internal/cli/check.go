@@ -11,6 +11,7 @@ import (
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/laws"
 	"github.com/orchard-suite/caliper/internal/read"
+	"github.com/orchard-suite/caliper/internal/review"
 	"github.com/orchard-suite/caliper/internal/whatif"
 )
 
@@ -102,15 +103,30 @@ func (t *target) made(c *read.Checkout, commit string) (string, []string, error)
 	if err != nil {
 		return "", nil, err
 	}
+	t.reviews = true
 	m, err := t.effect(c, commit, checked)
 	if err != nil {
 		return "", nil, err
 	}
-	return madeHead(t, commit, m), effectRows(m.effect, inCode), nil
+	return madeHead(t, commit, m) + dueNote(review.DueOn(m.m, t.changedSince(c))), effectRows(m.effect, inCode), nil
+}
+
+// dueNote says when code that requests reach is not what the reviewer read. It
+// says nothing where nobody ever asked for a review.
+func dueNote(due []review.Due, known bool) string {
+	if !known || len(due) == 0 {
+		return ""
+	}
+	var names []string
+	for _, d := range due {
+		names = append(names, d.Entry.Path())
+	}
+	return fmt.Sprintf("Note: a security review is due, since code that requests reach or nobody has read changed: %s. The skill security-review runs one.\n", few(names))
 }
 
 // change is one already made, and what it does.
 type change struct {
+	m      *facts.Map // what was read, after the change
 	effect delta.Effect
 	laws   *laws.File // the ones it is judged by, and nil where there are none
 	edited bool       // it edits the laws
@@ -142,6 +158,7 @@ func (t *target) effect(c *read.Checkout, commit string, checked bool) (*change,
 	if err != nil {
 		return nil, err
 	}
+	made.m = m
 	made.effect = delta.Effects(was.carried, delta.Tree{Map: was.m, Laws: old}, delta.Tree{Map: m, Laws: file})
 	return made, nil
 }

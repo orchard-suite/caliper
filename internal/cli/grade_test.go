@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -248,9 +249,19 @@ func newRun(t *testing.T) *aRun {
 	}
 	r.env = append(r.env, "KNOWN_FLAWS_STORE="+filepath.Join(dir, "store"),
 		"OPENGREP="+tool("opengrep", "echo '"+left("store/user.go", 16, 89)+"'\n"),
-		// It costs a tenth of a dollar, and finds one flaw of the Go app.
+		// Each conversation costs a tenth of a dollar. The first finds one flaw of
+		// the Go app and reads a file of any other, and the second lets it stand.
 		"CLAUDE="+tool("claude", "echo \"$*\" | tr '\\n' ' ' >> "+dir+"/asked; echo >> "+dir+`/asked
-echo '{"total_cost_usd": 0.1, "structured_output": {"findings": [{"file": "store/user.go", "first_line": 20, "last_line": 20, "cwe": [89], "says": "it is joined", "path": []}]}}'
+opened() { echo '{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "'$1'", "name": "Read", "input": {"file_path": "'$1'"}}]}}'
+  echo '{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "'$1'"}]}}'; }
+case "$*" in
+  *'"verdicts"'*) answer='{"verdicts": [{"id": "F1", "verdict": "stands", "why": "nothing stops it"}]}' ;;
+  *) opened "$(git ls-files | head -n 1)"; opened handlers/user.go
+    enters='{"file": "handlers/user.go", "line": 21, "code": "name := r.URL.Query().Get", "does": "a name comes in"}'
+    joins='{"file": "store/user.go", "line": 20, "code": "u.DB.Query(", "does": "it is joined"}'
+    answer='{"entries": ['$enters'], "findings": [{"cwe": [89], "says": "it is joined", "gains": "all users", "at": {"file": "store/user.go", "first_line": 20, "last_line": 20}, "path": ['$enters', '$joins']}]}' ;;
+esac
+echo '{"type": "result", "total_cost_usd": 0.1, "structured_output": '$answer'}'
 `))
 	return r
 }
@@ -291,7 +302,7 @@ func TestARunNeedsItsCapsAndAPerson(t *testing.T) {
 func TestARunScoresEachAloneAndTogetherAndGoesOn(t *testing.T) {
 	t.Parallel()
 	r := newRun(t)
-	out, err := r.start("--minutes", "5", "--dollars", "6", "--reviews", "4")
+	out, err := r.start("--minutes", "30", "--dollars", "6", "--reviews", "4")
 	if err != nil {
 		t.Fatal(err, out)
 	}
@@ -299,17 +310,21 @@ func TestARunScoresEachAloneAndTogetherAndGoesOn(t *testing.T) {
 		"opengrep alone: found 1 of 4 flaws",
 		"reviewer alone: found 1 of 4 flaws",
 		"opengrep and reviewer together: found 2 of 4 flaws",
-		"the reviewer cost $0.40 of its $6",
+		"the reviewer cost $0.50 of its $6",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in\n%s", want, out)
 		}
 	}
-	// Each share is even, and what one leaves over goes to the rest.
-	if got, want := fmt.Sprint(r.asked()), "[--max-budget-usd 1.50 --max-budget-usd 1.50 --max-budget-usd 1.50 --max-budget-usd 5.70]"; got != want {
+	// Each share is even, and what one leaves over goes to the rest. The first
+	// pass gets most of a share, and the second what is left of it. Three run
+	// at once, in any order.
+	asked := r.asked()
+	slices.Sort(asked)
+	if got, want := fmt.Sprint(asked), "[--max-budget-usd 0.98 --max-budget-usd 0.98 --max-budget-usd 0.98 --max-budget-usd 1.40 --max-budget-usd 3.64]"; got != want {
 		t.Errorf("shares %s, want %s", got, want)
 	}
-	if _, err := r.start("--minutes", "5", "--dollars", "6", "--reviews", "4"); err != nil || len(r.asked()) != 4 {
+	if _, err := r.start("--minutes", "30", "--dollars", "6", "--reviews", "4"); err != nil || len(r.asked()) != 5 {
 		t.Errorf("a run that goes on asked again: %v %v", err, r.asked())
 	}
 	rules, _ := filepath.Glob(filepath.Join(r.dir, "store", "rules-*-cross", "go", "r.yaml"))
