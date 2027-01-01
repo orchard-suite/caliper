@@ -262,20 +262,24 @@ func (c *Checkout) files(ctx context.Context, commit string) (*facts.Map, error)
 // another, so its facts compare by name with the facts found there. What went
 // with a file that is gone is kept apart.
 func (c *Checkout) Carry(ctx context.Context, m *facts.Map, from, to string) (*facts.Carried, error) {
-	from, err := c.repo.Commit(ctx, from)
-	if err != nil {
-		return nil, err
-	}
-	if to, err = c.repo.Commit(ctx, to); err != nil {
-		return nil, err
-	}
-	moves, err := cached(c, []string{"moves", strconv.Itoa(movesVersion), from, to},
-		decodeMoves, encodeMoves,
-		func() (git.Moves, error) { return c.repo.Moves(ctx, from, to) })
+	moves, err := c.moves(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}
 	return m.Follow(moves.Next)
+}
+
+func (c *Checkout) moves(ctx context.Context, from, to string) (git.Moves, error) {
+	from, err := c.repo.Commit(ctx, from)
+	if err != nil {
+		return git.Moves{}, err
+	}
+	if to, err = c.repo.Commit(ctx, to); err != nil {
+		return git.Moves{}, err
+	}
+	return cached(c, []string{"moves", strconv.Itoa(movesVersion), from, to},
+		decodeMoves, encodeMoves,
+		func() (git.Moves, error) { return c.repo.Moves(ctx, from, to) })
 }
 
 // cached answers from the cache, or works the answer out and keeps it. The

@@ -72,7 +72,8 @@ func (c *Checkout) FindingsThere(ctx context.Context, m *facts.Map, commit, from
 	return m.Merge(found)
 }
 
-// addFindings adds to a map what checkers found on another, and which looked.
+// addFindings adds to a map what checkers found on another, which looked, and
+// what they read.
 func addFindings(m, from *facts.Map) error {
 	for _, f := range from.Measures() {
 		if err := m.AddMeasure(f); err != nil {
@@ -81,6 +82,11 @@ func addFindings(m, from *facts.Map) error {
 	}
 	for _, f := range from.Findings() {
 		if err := m.AddFinding(f); err != nil {
+			return err
+		}
+	}
+	for _, l := range from.Looks() {
+		if err := m.AddLook(l); err != nil {
 			return err
 		}
 	}
@@ -157,6 +163,15 @@ func (c *Checkout) found(ctx context.Context, m *facts.Map, from string, others 
 			}
 			if err := out.AddMeasure(facts.Measure{Part: facts.Repository(), Kind: facts.KindRan + run.checker, Value: 1, Reader: findingsReader}); err != nil {
 				return nil, err
+			}
+			for _, l := range run.looks {
+				// A review may have been of another tree, and only what this one
+				// holds was read here.
+				if l.Reader = findingsReader; holds(m, l.Part) {
+					if err := out.AddLook(l); err != nil {
+						return nil, fmt.Errorf("%s: %w", file, err)
+					}
+				}
 			}
 			here := map[key]int{}
 			for _, r := range run.results {

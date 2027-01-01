@@ -24,6 +24,8 @@ type (
 	run struct {
 		Tool    tool     `json:"tool"`
 		Results []result `json:"results"`
+		// Properties hold what SARIF has no place for.
+		Properties map[string]any `json:"properties,omitempty"`
 	}
 	tool struct {
 		Driver driver `json:"driver"`
@@ -35,31 +37,51 @@ type (
 		Rules   []rule `json:"rules"`
 	}
 	rule struct {
-		ID         string            `json:"id"`
-		Says       message           `json:"shortDescription"`
-		Fix        message           `json:"help"`
-		Properties map[string]string `json:"properties,omitempty"`
+		ID         string         `json:"id"`
+		Says       message        `json:"shortDescription"`
+		Fix        message        `json:"help"`
+		Properties map[string]any `json:"properties,omitempty"`
 	}
 	message struct {
 		Text string `json:"text"`
 	}
 	result struct {
-		Rule      string     `json:"ruleId"`
-		Index     int        `json:"ruleIndex"`
+		Rule  string `json:"ruleId"`
+		Index int    `json:"ruleIndex"`
+		// Kind is left out of what is wrong now, which SARIF calls a fail.
+		Kind      string     `json:"kind,omitempty"`
 		Level     string     `json:"level"`
 		Message   message    `json:"message"`
 		Locations []location `json:"locations"`
 		// Prints tell one finding from another across commits. They hold no
 		// line, since a break's name holds none.
-		Prints map[string]string `json:"partialFingerprints"`
-		State  string            `json:"baselineState"`
+		Prints map[string]string `json:"partialFingerprints,omitempty"`
+		State  string            `json:"baselineState,omitempty"`
+		Flows  []flow            `json:"codeFlows,omitempty"`
+		// Properties hold what SARIF has no place for.
+		Properties map[string]any `json:"properties,omitempty"`
+	}
+	flow struct {
+		Threads []thread `json:"threadFlows"`
+	}
+	thread struct {
+		Steps []step `json:"locations"`
+	}
+	step struct {
+		At location `json:"location"`
 	}
 	location struct {
 		Physical *physical `json:"physicalLocation,omitempty"`
 		Logical  []logical `json:"logicalLocations,omitempty"`
+		Message  *message  `json:"message,omitempty"`
 	}
 	physical struct {
 		Artifact artifact `json:"artifactLocation"`
+		Region   *region  `json:"region,omitempty"`
+	}
+	region struct {
+		First int `json:"startLine"`
+		Last  int `json:"endLine"`
 	}
 	artifact struct {
 		URI  string `json:"uri"`
@@ -103,15 +125,15 @@ func Of(g delta.Gate, version string) ([]byte, error) {
 		if !held {
 			i = len(d.Rules)
 			at[l.Name] = i
-			d.Rules = append(d.Rules, rule{l.Name, message{l.Says}, message{l.Fix}, map[string]string{string(l.Origin): l.Source}})
+			d.Rules = append(d.Rules, rule{l.Name, message{l.Says}, message{l.Fix}, map[string]any{string(l.Origin): l.Source}})
 		}
 		return i
 	}
 	add := func(l laws.Law, level, state, why string, breaks []laws.Break) {
 		for _, b := range breaks {
 			text := fmt.Sprintf("%s. %s Fix: %s%s", told(b), l.Says, l.Fix, why)
-			r.Results = append(r.Results, result{l.Name, index(l), level, message{text}, []location{place(b.At())},
-				map[string]string{breakPrint: b.Name()}, state})
+			r.Results = append(r.Results, result{Rule: l.Name, Index: index(l), Level: level, Message: message{text}, Locations: []location{place(b.At())},
+				Prints: map[string]string{breakPrint: b.Name()}, State: state})
 		}
 	}
 	for _, h := range g.Laws {
@@ -121,8 +143,8 @@ func Of(g delta.Gate, version string) ([]byte, error) {
 		add(h.Law.Law, note, absent, "", h.Ended)
 		if h.Over() {
 			text := fmt.Sprintf("%d breaks of this law, and it may have %d. %s Fix: %s", len(h.Breaks), h.Limit, h.Law.Law.Says, h.Law.Law.Fix)
-			r.Results = append(r.Results, result{h.Law.Law.Name, index(h.Law.Law), stops, message{text}, []location{place(facts.File(laws.Path))},
-				map[string]string{breakPrint: h.Law.Law.Name + "\tceiling"}, unchanged})
+			r.Results = append(r.Results, result{Rule: h.Law.Law.Name, Index: index(h.Law.Law), Level: stops, Message: message{text}, Locations: []location{place(facts.File(laws.Path))},
+				Prints: map[string]string{breakPrint: h.Law.Law.Name + "\tceiling"}, State: unchanged})
 		}
 	}
 	for _, l := range g.Edited {
@@ -134,11 +156,15 @@ func Of(g delta.Gate, version string) ([]byte, error) {
 		d.Rules = append(d.Rules, rule{ID: planRule, Says: message{says}, Fix: message{fix}})
 		for _, p := range g.Reach.Past {
 			text := fmt.Sprintf("The change touches %s, which its plan does not name. Fix: %s", p.Name, fix)
-			r.Results = append(r.Results, result{planRule, i, stops, message{text}, []location{place(facts.File(p.Files[0]))},
-				map[string]string{breakPrint: planRule + "\t" + p.Name}, added})
+			r.Results = append(r.Results, result{Rule: planRule, Index: i, Level: stops, Message: message{text}, Locations: []location{place(facts.File(p.Files[0]))},
+				Prints: map[string]string{breakPrint: planRule + "\t" + p.Name}, State: added})
 		}
 	}
 	r.Tool.Driver = d
+	return written(r)
+}
+
+func written(r run) ([]byte, error) {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
@@ -167,7 +193,7 @@ func place(id facts.ID) location {
 		id = facts.File(laws.Path)
 	}
 	if id.Grain() == facts.GrainFile {
-		return location{Physical: &physical{artifact{(&url.URL{Path: id.Path()}).String(), "%SRCROOT%"}}}
+		return location{Physical: &physical{Artifact: artifact{(&url.URL{Path: id.Path()}).String(), "%SRCROOT%"}}}
 	}
 	return location{Logical: []logical{{id.Label(), "module"}}}
 }

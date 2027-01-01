@@ -237,6 +237,13 @@ func TestOneReleaseHoldsThePluginAndTheProgram(t *testing.T) {
 	if with["cli"] == nil || with["plugin"] == nil {
 		t.Fatalf("one job builds the programs and packs them; its steps are %v", with)
 	}
+	// What is not in this list is not in the plugin.
+	packed := strings.Split(strings.TrimSpace(with["plugin"]["files"]), "\n")
+	for _, want := range []string{"bin bin", "skills skills", "LICENSE LICENSE"} {
+		if !slices.Contains(packed, want) {
+			t.Errorf("the plugin does not pack %q, only %q", want, packed)
+		}
+	}
 	if !strings.Contains(with["plugin"]["build"], "steps.cli.outputs.dist") {
 		t.Error("the plugin packs programs the release did not just build")
 	}
@@ -244,5 +251,28 @@ func TestOneReleaseHoldsThePluginAndTheProgram(t *testing.T) {
 	got := strings.Fields(with["cli"]["targets"])
 	if slices.Sort(got); !slices.Equal(got, want) {
 		t.Errorf("a release builds for %v, want %v", got, want)
+	}
+}
+
+// An agent's runtime finds a skill by its folder and the words at its top.
+func TestThePluginBringsTheSecurityReview(t *testing.T) {
+	t.Parallel()
+	skill := text(t, "skills/security-review/SKILL.md")
+	top, _, _ := strings.Cut(strings.TrimPrefix(skill, "---\n"), "\n---\n")
+	var words struct{ Name, Description string }
+	if err := yaml.Unmarshal([]byte(top), &words); err != nil {
+		t.Fatal(err)
+	}
+	if words.Name != "security-review" {
+		t.Errorf("the skill is named %q", words.Name)
+	}
+	for _, when := range []string{"someone asks", "a schedule", "a change touches where requests enter"} {
+		if !strings.Contains(words.Description, when) {
+			t.Errorf("the skill does not say it is for when %s", when)
+		}
+	}
+	script, err := os.Stat(filepath.Join(repository, "skills", "security-review", "review.sh"))
+	if err != nil || runtime.GOOS != "windows" && script.Mode()&0o100 == 0 {
+		t.Errorf("the script does not run: %v", err)
 	}
 }

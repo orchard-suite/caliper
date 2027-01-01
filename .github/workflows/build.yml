@@ -61,5 +61,6 @@ jobs:
             test "$(bin/caliper version)" = "caliper $(cat VERSION)"
           files: |
             bin bin
+            skills skills
             LICENSE LICENSE
           release-assets: 'true'

@@ -47,7 +47,7 @@ func runPush(c *call) int {
 			return t.fail(fmt.Errorf("%s: %w", hubVar, err))
 		}
 	}
-	t.findings = true
+	t.findings, t.reviews = true, true
 	var m *facts.Map
 	var file *laws.File
 	var key string

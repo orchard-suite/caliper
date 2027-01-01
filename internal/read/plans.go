@@ -172,10 +172,14 @@ const keptHead = "caliper kept map v1"
 // signature opens the signature that follows a signed note's text.
 const signature = "-----BEGIN SSH SIGNATURE-----"
 
-// Brought says where the files other tools left are: a folder of the infra
-// tool's records, and a file or a folder of SARIF. An empty one was not
+// Brought is what a landing has to keep: where the files other tools left are,
+// a folder of the infra tool's records and a file or a folder of SARIF, and
+// what the last review made here comes to at HEAD. An empty one was not
 // brought.
-type Brought struct{ Plans, Findings string }
+type Brought struct {
+	Plans, Findings string
+	Review          *facts.Map
+}
 
 // Keep answers what a landing at HEAD must keep: the facts of it that git
 // cannot give again, as the text of a note on it. It answers no text when
@@ -216,6 +220,15 @@ func (c *Checkout) Keep(ctx context.Context, m *facts.Map, from Brought) (text [
 	if err := addFindings(now, found); err != nil {
 		return nil, nil, err
 	}
+	// No landing runs the reviewer, so bringing what other checkers found ends
+	// nothing it did.
+	reviews := []*facts.Map{was, found}
+	if from.Review != nil {
+		reviews = append(reviews, from.Review)
+	}
+	if err := now.SetReview(reviews...); err != nil {
+		return nil, nil, err
+	}
 	body, err := now.Encode()
 	if err != nil {
 		return nil, nil, err
@@ -245,7 +258,7 @@ func (c *Checkout) landed(ctx context.Context, commit string) (*facts.Map, error
 	if m == nil {
 		return facts.New(), nil
 	}
-	if len(m.Findings()) == 0 {
+	if len(m.Findings()) == 0 && len(m.Looks()) == 0 {
 		return m, nil // nothing else kept is named by a file
 	}
 	carried, err := c.Carry(ctx, m, at, commit)

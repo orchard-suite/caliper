@@ -15,6 +15,7 @@ parts:
     - ./internal/history
     - ./internal/laws
     - ./internal/numbers
+    - ./internal/review
     - ./internal/sarif
     - ./internal/ties
     - ./internal/whatif

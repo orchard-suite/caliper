@@ -48,7 +48,7 @@ if [ -n "${CI:-}${GIT_DIR:-}${GIT_INDEX_FILE:-}" ]; then
   echo "known-flaws: it is started by hand, never by a pipeline or a git hook" >&2
   exit 1
 fi
-for need in jq perl go; do
+for need in jq perl go git; do
   command -v "$need" >/dev/null || { echo "known-flaws: it needs $need" >&2; exit 1; }
 done
 [ -z "$rules" ] || rules=$(cd "$rules" && pwd)
@@ -233,43 +233,34 @@ scans() {
 scans &
 scanning=$!
 
-# What the reviewer answers, and the same as SARIF, which every checker writes.
-answer='{"type":"object","required":["findings"],"properties":{"findings":{"type":"array","items":{"type":"object",
-  "required":["file","first_line","last_line","cwe","says","path"],"properties":{"file":{"type":"string"},
-  "first_line":{"type":"integer"},"last_line":{"type":"integer"},"cwe":{"type":"array","items":{"type":"integer"}},
-  "says":{"type":"string"},"path":{"type":"array","items":{"type":"object","required":["file","line"],
-  "properties":{"file":{"type":"string"},"line":{"type":"integer"}}}}}}}}}'
-sarif='def at($f; $a; $b): {physicalLocation: {artifactLocation: {uri: ($f | ltrimstr($root + "/"))}, region: {startLine: $a, endLine: $b}}};
-  {version: "2.1.0", runs: [{tool: {driver: {name: "reviewer", rules: []}}, results: [.structured_output.findings[] |
-    {ruleId: "review", message: {text: .says}, properties: {tags: [.cwe[] | "CWE-\(.)"]},
-     locations: [at(.file; .first_line; .last_line)],
-     codeFlows: [{threadFlows: [{locations: [.path[] | {location: at(.file; .line; .line)}]}]}]}]}]}'
 model=${KNOWN_FLAWS_MODEL:-claude-opus-5-6}
-reviewer=${CLAUDE:-claude}
 
-# review CASE SCOPE DOLLARS asks for a plain review, with no method: read and
-# search the tree, and nothing else. dontAsk refuses what lies outside it, such
-# as the answers. --restricted would too, and would skip the settings file that
-# may hold the sign-in.
+# review CASE SCOPE DOLLARS runs the reviewer as the plugin ships it, on a copy
+# of the case's tree that is a repository of its own. Nothing of the case says
+# it is one.
 review() {
-  local case=$out/cases/$1 prompt start
-  prompt=$(sed "s|SCOPE|${2// /, }|" "$here/known-flaws/review.md")
+  local case=$out/cases/$1 start tree
+  tree=$case/reviewer-tree
   start=$(date +%s)
-  (cd "$case/tree" && within "$(left)" "$reviewer" -p "$prompt" --model "$model" --safe-mode --strict-mcp-config --permission-mode dontAsk \
-    --no-session-persistence --tools Read,Grep,Glob --max-budget-usd "$3" --output-format json --json-schema "$answer" \
-    < /dev/null > "$case/reviewer.json" 2> "$case/reviewer.log") || true
+  rm -rf "$tree" "$case/reviewer"
+  cp -R "$case/tree" "$tree"
+  git -C "$tree" init -q
+  git -C "$tree" add -A -f
+  git -C "$tree" update-ref HEAD "$(git -C "$tree" -c user.name=acme -c user.email=acme@example.com commit-tree -m start "$(git -C "$tree" write-tree)")"
+  CALIPER=$caliper within "$(left)" bash "$here/skills/security-review/review.sh" --repo "$tree" --scope "$2" --dollars "$3" --model "$model" \
+    --out "$case/reviewer" --sarif "$case/reviewer.part" < /dev/null > "$case/reviewer.txt" 2> "$case/reviewer.log" || true
   # What it cost counts, whatever came of it. With no bill, its whole share does.
   printf '%s\t%s\t%s\n' "$1" "$(($(date +%s) - start))" \
-    "$(jq -e '.total_cost_usd' "$case/reviewer.json" 2>/dev/null || echo "$3")" > "$case/reviewer.bill"
-  if jq -e '.structured_output.findings' "$case/reviewer.json" > /dev/null 2>&1; then
-    jq --arg root "$(cd "$case/tree" && pwd -P)" "$sarif" "$case/reviewer.json" > "$case/reviewer.sarif"
+    "$(cat "$case"/reviewer/*.jsonl 2>/dev/null | jq -es --argjson all "$3" \
+      '[.[].total_cost_usd // empty] | if length == 0 then $all else add end' 2>/dev/null || echo "$3")" > "$case/reviewer.bill"
+  if [ -s "$case/reviewer.part" ]; then
+    mv "$case/reviewer.part" "$case/reviewer.sarif"
   elif [ "$(left)" -le 0 ]; then
     echo "$timed_out" > "$case/reviewer.failed"
   else
-    jq -er 'if .subtype == "error_max_budget_usd" then "it reached its share of the cap on money"
-      else "the reviewer failed: \(.result // .subtype)" end' "$case/reviewer.json" > "$case/reviewer.failed" 2>/dev/null \
-      || echo "the reviewer said nothing: $(tail -n 1 "$case/reviewer.log")" > "$case/reviewer.failed"
+    echo "the reviewer failed: $(tail -n 2 "$case/reviewer.log" | tr '\n' ' ')" > "$case/reviewer.failed"
   fi
+  rm -rf "$tree"
 }
 
 spent=0

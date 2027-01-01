@@ -6,6 +6,7 @@ import (
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/read"
+	"github.com/orchard-suite/caliper/internal/review"
 )
 
 // runKeep prints the text of the note a landing keeps, and nothing when there
@@ -26,6 +27,11 @@ func runKeep(c *call) int {
 	err := t.open(func(checkout *read.Checkout) (err error) {
 		var m *facts.Map
 		if m, err = checkout.At(c.ctx, t.commit, read.Terraform); err == nil {
+			// A review is no reason for a landing to fail.
+			var unread error
+			if from.Review, unread = t.reviewed(checkout, m, t.commit); unread != nil {
+				t.warn(fmt.Errorf("the last review made here: %w", unread))
+			}
 			text, now, err = checkout.Keep(c.ctx, m, from)
 		}
 		return err
@@ -50,12 +56,18 @@ func runKeep(c *call) int {
 	} else {
 		all, loose := 0, 0
 		for _, f := range now.Findings() {
+			if f.Checker == facts.Reviewer {
+				continue
+			}
 			all += f.Count
 			if f.Part == facts.Repository() {
 				loose += f.Count
 			}
 		}
 		fmt.Fprintf(c.stderr, "caliper keep: %s from checkers, %d of them in no file of this commit, %s\n", count(all, "finding", "findings"), loose, became)
+	}
+	if r := t.record; r != nil {
+		fmt.Fprintf(c.stderr, "caliper keep: %d found and %d unsure from the AI reviewer, %s\n", len(r.Of(review.Found)), len(r.Of(review.Unsure)), became)
 	}
 	c.stdout.Write(text)
 	return exitOK

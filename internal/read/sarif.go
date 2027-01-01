@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/orchard-suite/caliper/internal/facts"
 )
 
 // checked is one run of a checker, as its findings file tells it. Each
@@ -24,6 +26,9 @@ type checked struct {
 	// gave a rule up.
 	doubts  int
 	results []result
+	// looks are the parts the run says it read, which only Caliper's own
+	// reviewer writes.
+	looks []facts.Look
 }
 
 // result is one thing a checker found.
@@ -70,6 +75,9 @@ type (
 		External struct {
 			Results []json.RawMessage `json:"results"`
 		} `json:"externalPropertyFileReferences"`
+		Properties struct {
+			Looks []facts.Look `json:"caliperLooks"`
+		} `json:"properties"`
 	}
 	sarifTool struct {
 		Name  string `json:"name"`
@@ -133,7 +141,7 @@ func readSarif(text []byte) ([]checked, error) {
 	}
 	var out []checked
 	for _, run := range log.Runs {
-		c := checked{checker: run.Tool.Driver.Name, reported: run.Results != nil}
+		c := checked{checker: run.Tool.Driver.Name, reported: run.Results != nil, looks: run.Properties.Looks}
 		if c.checker == "" {
 			return nil, errors.New("a run in it does not name its checker")
 		}

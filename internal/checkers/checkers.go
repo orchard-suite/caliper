@@ -37,7 +37,7 @@ type Fit struct {
 func Of(m *facts.Map) Answer {
 	var a Answer
 	for _, f := range m.Measures() {
-		if name, ran := strings.CutPrefix(f.Kind, facts.KindRan); ran {
+		if name, ran := strings.CutPrefix(f.Kind, facts.KindRan); ran && name != facts.Reviewer {
 			a.Ran = append(a.Ran, name)
 		}
 	}
@@ -94,6 +94,19 @@ func vendored(file string) bool {
 	return slices.ContainsFunc(folders, func(name string) bool {
 		return name == "node_modules" || name == "vendor" || name == "testdata"
 	})
+}
+
+// Code says a file is code of the repository's own, by its name.
+func Code(file string) bool {
+	if vendored(file) {
+		return false
+	}
+	for _, patterns := range languages {
+		if len(named([]string{file}, patterns)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // named answers the files one of the patterns names.

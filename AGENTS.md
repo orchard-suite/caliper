@@ -18,7 +18,9 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/laws` | The law engine: reads the law file, and says which links break each law and which laws bind a part. It also proves each law can fail, by breaking it on paper |
 | `internal/numbers` | The numbers engine: three numbers of a repository's structure with the cheapest cut of each, its findings by kind, and how each law stands |
 | `internal/hub` | What a push to an Orrery hub holds, and the client that sends it. The only code that reaches a network |
-| `internal/sarif` | Writes what the gate found in SARIF, the standard format for findings |
+| `internal/sarif` | Writes what the gate found, and what the AI reviewer did, in SARIF, the standard format for findings |
+| `internal/review` | The engine behind the AI reviewer: holds each claim of a model to the code, settles it by what a second model said, and says which parts were read and which are due. It calls no model |
+| `skills/security-review` | The skill, the two prompts that are the reviewer's method, and the script that runs both models |
 | `internal/grade` | The engine that scores checkers on flaws whose answers are known: reads the case files, finds each answer in the code, and holds findings against them |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
@@ -181,6 +183,18 @@ meets first:
   do the open scanner rules, whose license forbids selling them on.
 - A score says what it leaves out. A case a checker did not read is named with
   why, never passed over, and a hidden answer is counted and never named.
+- The AI reviewer's model is run by `skills/security-review/review.sh`, never by
+  the program. What a model says is a claim: `review.Start` holds each step to
+  the code of the commit, and `Settle` takes a claim as proved wrong only on a
+  line that is there. A claim that fails is counted and never shown.
+- The reviewer's two prompts are its method. A change to either raises
+  `review.Method`, which a test asks for, and makes every part due again. Score
+  it on the known flaws test before it lands.
+- What was read is a fact (`facts.Look`): the part, how, by which method, at
+  which commit, and when. It is read from the transcript's own tool calls, never
+  from the model's word. A part with no look was not read, and says so.
+- A command that tells of the reviewer sets `target.reviews`. The gate never
+  does. A fault in the reviewer's record is a warning and fails nothing else.
 - One reader reads SARIF, `internal/read/sarif.go`, for the map and for a grade.
 - A command becomes an agent's tool by the `tool` words on its line in
   `commands`. The tool carries the program's name, such as `caliper_ties`,
