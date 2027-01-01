@@ -19,6 +19,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/numbers` | The numbers engine: three numbers of a repository's structure with the cheapest cut of each, its findings by kind, and how each law stands |
 | `internal/hub` | What a push to an Orrery hub holds, and the client that sends it. The only code that reaches a network |
 | `internal/sarif` | Writes what the gate found in SARIF, the standard format for findings |
+| `internal/grade` | The engine that scores checkers on flaws whose answers are known: reads the case files, finds each answer in the code, and holds findings against them |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
@@ -30,6 +31,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/gittest` | Makes up small repositories for tests |
 | `.claude-plugin`, `bin` | The agent plugin: its manifest, which names the server of agent tools, and the launchers. A `.mcp.json` at the root would load as this checkout's own, so there is none |
 | `scripts/plugin-programs.sh` | Packs a release's built programs into the plugin |
+| `known-flaws`, `scripts/known-flaws.sh` | The made-up and public cases, and the script that runs a scanner and an AI reviewer on them under a cap on time and money |
 | `internal/plugin` | The test that starts the plugin as an agent's runtime does |
 | `orrery.yaml` | The program, its domains, and each feature that has shipped |
 | `vantage.yaml` | Where its decisions, its roadmap, and its documents live |
@@ -170,7 +172,16 @@ meets first:
 - A field is offered to the hub and written in one place, `internal/hub`, and a
   test holds the two together. Budgets are the owner's: offer one, never write
   one.
-- Caliper ships no rule and gives no score.
+- Caliper ships no rule and gives code no score. `caliper grade` scores
+  checkers, and the rules in `known-flaws/rules` are for its made-up apps alone.
+- The program runs no checker, so `scripts/known-flaws.sh` does. It costs money:
+  nothing that runs on its own (the check, a landing, a workflow, a release) may
+  name it, which a test holds.
+- A case of an organization's own code never joins this repository, and neither
+  do the open scanner rules, whose license forbids selling them on.
+- A score says what it leaves out. A case a checker did not read is named with
+  why, never passed over, and a hidden answer is counted and never named.
+- One reader reads SARIF, `internal/read/sarif.go`, for the map and for a grade.
 - A command becomes an agent's tool by the `tool` words on its line in
   `commands`. The tool carries the program's name, such as `caliper_ties`,
   takes the command's own flags, and runs the command. Never write a second

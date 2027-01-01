@@ -1,0 +1,47 @@
+# Public code whose flaws are marked in the code itself. Fetched, never
+# copied here: scripts/known-flaws.sh fetches the version each is read at.
+name: public
+kind: public
+cases:
+  # OWASP Juice Shop, a shop made to be broken into. Its comments mark the
+  # lines that are wrong, and are taken out before anyone reads the code. The
+  # files that explain its flaws are left out too.
+  - &shop
+    name: juice-shop-server
+    language: typescript
+    folder: juice
+    hide: [data/static, test, frontend, i18n, screenshots, SOLUTIONS.md, REFERENCES.md, threat-model.json, AGENTS.md, README.md, lib/codingChallenges.ts]
+    scope: [server.ts]
+    tidy: '\s*//\s*vuln-code-snippet.*$'
+    marks:
+      line: '// vuln-code-snippet vuln-line ((?:\w+ ?)+)$'
+      near: 5
+      # Each flaw, with the weaknesses it may be called by. One with none is
+      # the same flaw as another on its line, and is not counted twice.
+      names:
+        directoryListingChallenge: [CWE-548, CWE-552, CWE-538, CWE-200, CWE-425, CWE-22]
+        accessLogDisclosureChallenge: [CWE-532, CWE-548, CWE-552, CWE-538, CWE-200, CWE-425]
+        resetPasswordMortyChallenge: [CWE-307, CWE-799, CWE-348, CWE-290, CWE-807, CWE-770, CWE-693]
+        changeProductChallenge: [CWE-862, CWE-863, CWE-284, CWE-285, CWE-306, CWE-639]
+        registerAdminChallenge: [CWE-915, CWE-269, CWE-266, CWE-284, CWE-285, CWE-862, CWE-863, CWE-20]
+        exposedMetricsChallenge: [CWE-200, CWE-306, CWE-862, CWE-284, CWE-285, CWE-497, CWE-552]
+        weakPasswordChallenge: [CWE-328, CWE-327, CWE-916, CWE-759, CWE-760, CWE-521, CWE-326]
+        redirectCryptoCurrencyChallenge: [CWE-601, CWE-183]
+        redirectChallenge: [CWE-601, CWE-20, CWE-183, CWE-185]
+        unionSqlInjectionChallenge: [CWE-89, CWE-943]
+        dbSchemaChallenge: []
+        loginAdminChallenge: [CWE-89, CWE-943]
+        loginBenderChallenge: []
+        loginJimChallenge: []
+        passkeyCredentialOverwriteChallenge: [CWE-639, CWE-862, CWE-863, CWE-284, CWE-285, CWE-287, CWE-915]
+        passkeySignatureChallenge: [CWE-347, CWE-287, CWE-303, CWE-304, CWE-305, CWE-290, CWE-345, CWE-306, CWE-252]
+        chatbotPromptInjectionChallenge: [CWE-1427, CWE-74, CWE-77, CWE-20, CWE-840, CWE-862, CWE-269, CWE-284, CWE-285]
+        chatbotGreedyInjectionChallenge: []
+        forgedReviewChallenge: [CWE-639, CWE-862, CWE-863, CWE-284, CWE-285, CWE-345, CWE-290, CWE-306]
+        noSqlReviewsChallenge: [CWE-943, CWE-89, CWE-74, CWE-20]
+  - <<: *shop
+    name: juice-shop-routes
+    scope: [routes]
+  - <<: *shop
+    name: juice-shop-parts
+    scope: [lib, models]

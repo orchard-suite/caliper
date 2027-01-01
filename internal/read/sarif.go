@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -17,7 +20,10 @@ type checked struct {
 	checker string
 	// reported says the run lists what it found, if only an empty list.
 	reported bool
-	results  []result
+	// doubts is how many times the checker said it could not read a part, or
+	// gave a rule up.
+	doubts  int
+	results []result
 }
 
 // result is one thing a checker found.
@@ -29,6 +35,10 @@ type result struct {
 	// base is the directory the file says path starts at, and empty when it
 	// says none.
 	base string
+	// weaknesses are the CWE numbers it goes by, and steps the lines it is on,
+	// then those of each step of the path to it.
+	weaknesses []int
+	steps      []Lines
 	// at tells two results of one rule in one file apart. It may hold a line,
 	// so it is compared within one reading and never kept.
 	at string
@@ -49,7 +59,8 @@ type (
 			Extensions []sarifTool `json:"extensions"`
 		} `json:"tool"`
 		Invocations []struct {
-			Succeeded *bool `json:"executionSuccessful"`
+			Succeeded *bool             `json:"executionSuccessful"`
+			Notes     []json.RawMessage `json:"toolExecutionNotifications"`
 		} `json:"invocations"`
 		Bases     map[string]sarifPlace `json:"originalUriBaseIds"`
 		Artifacts []struct {
@@ -64,7 +75,8 @@ type (
 		Name  string `json:"name"`
 		GUID  string `json:"guid"`
 		Rules []struct {
-			ID string `json:"id"`
+			ID         string          `json:"id"`
+			Properties json.RawMessage `json:"properties"`
 		} `json:"rules"`
 	}
 	sarifPlace struct {
@@ -90,13 +102,22 @@ type (
 		Suppressions []struct {
 			Status string `json:"status"`
 		} `json:"suppressions"`
-		Locations []struct {
-			Physical struct {
-				Artifact sarifPlace      `json:"artifactLocation"`
-				Region   json.RawMessage `json:"region"`
-			} `json:"physicalLocation"`
-			Logical json.RawMessage `json:"logicalLocations"`
-		} `json:"locations"`
+		Properties json.RawMessage `json:"properties"`
+		Locations  []sarifSpot     `json:"locations"`
+		Flows      []struct {
+			Threads []struct {
+				Steps []struct {
+					At sarifSpot `json:"location"`
+				} `json:"locations"`
+			} `json:"threadFlows"`
+		} `json:"codeFlows"`
+	}
+	sarifSpot struct {
+		Physical struct {
+			Artifact sarifPlace      `json:"artifactLocation"`
+			Region   json.RawMessage `json:"region"`
+		} `json:"physicalLocation"`
+		Logical json.RawMessage `json:"logicalLocations"`
 	}
 )
 
@@ -117,6 +138,7 @@ func readSarif(text []byte) ([]checked, error) {
 			return nil, errors.New("a run in it does not name its checker")
 		}
 		for _, i := range run.Invocations {
+			c.doubts += len(i.Notes)
 			if i.Succeeded != nil && !*i.Succeeded {
 				return nil, fmt.Errorf("%s says its run failed, so what it found is not all there is", c.checker)
 			}
@@ -125,9 +147,10 @@ func readSarif(text []byte) ([]checked, error) {
 			return nil, fmt.Errorf("%s keeps its results in another file, which this does not read", c.checker)
 		}
 		if c.reported {
+			about := run.about()
 			for _, r := range *run.Results {
 				if r.stands() {
-					c.results = append(c.results, run.result(r))
+					c.results = append(c.results, run.result(r, about))
 				}
 			}
 		}
@@ -150,8 +173,22 @@ func (r sarifResult) stands() bool {
 	return len(r.Suppressions) == 0
 }
 
-func (run sarifRun) result(r sarifResult) result {
+func (run sarifRun) result(r sarifResult, about map[string][]int) result {
 	out := result{rule: run.rule(r), at: string(r.Message)}
+	// What a result says of itself is nearer than what its rule says.
+	if out.weaknesses = weaknesses(string(r.Properties)); len(out.weaknesses) == 0 {
+		out.weaknesses = about[out.rule]
+	}
+	for _, l := range r.Locations {
+		out.steps = append(out.steps, run.lines(l))
+	}
+	for _, f := range r.Flows {
+		for _, t := range f.Threads {
+			for _, s := range t.Steps {
+				out.steps = append(out.steps, run.lines(s.At))
+			}
+		}
+	}
 	if len(r.Locations) > 0 {
 		// Every other location is part of the same one thing to mend.
 		l := r.Locations[0]
@@ -159,6 +196,79 @@ func (run sarifRun) result(r sarifResult) result {
 		out.at += "\n" + string(l.Physical.Region) + "\n" + string(l.Logical)
 	}
 	return out
+}
+
+// Lines are some lines of a file. Both are zero when a checker names the file
+// alone.
+type Lines struct {
+	Path        string
+	First, Last int
+}
+
+func (run sarifRun) lines(s sarifSpot) Lines {
+	file, _ := run.place(s.Physical.Artifact)
+	var at struct {
+		First int `json:"startLine"`
+		Last  int `json:"endLine"`
+	}
+	_ = json.Unmarshal(s.Physical.Region, &at) // No region names no line.
+	return Lines{strings.TrimPrefix(file, "./"), at.First, max(at.First, at.Last)}
+}
+
+// weakness is how a rule or a result says which weakness it is about.
+var weakness = regexp.MustCompile(`(?i)\bCWE-(\d+)`)
+
+func weaknesses(text string) []int {
+	var out []int
+	for _, m := range weakness.FindAllStringSubmatch(text, -1) {
+		if n, err := strconv.Atoi(m[1]); err == nil && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// about answers which weaknesses each rule says it is about.
+func (run sarifRun) about() map[string][]int {
+	about := map[string][]int{}
+	for _, tool := range append([]sarifTool{run.Tool.Driver}, run.Tool.Extensions...) {
+		for _, r := range tool.Rules {
+			about[r.ID] = weaknesses(r.ID + " " + string(r.Properties))
+		}
+	}
+	return about
+}
+
+// Named is one thing a checker says is wrong, with what it calls it and where.
+type Named struct {
+	// Weaknesses are CWE numbers, and none when it is about something other
+	// than security.
+	Weaknesses []int
+	// At is where it is, and then each step of the path to it.
+	At []Lines
+}
+
+// Report reads all of what one checker left of one tree, and how many times
+// it said it could not read a part or gave a rule up. A file with no run in it
+// that lists results is an error: nothing was checked.
+func Report(text []byte) (named []Named, doubts int, err error) {
+	runs, err := readSarif(text)
+	if err != nil {
+		return nil, 0, err
+	}
+	reported := false
+	for _, run := range runs {
+		reported, doubts = reported || run.reported, doubts+run.doubts
+		for _, r := range run.results {
+			if len(r.steps) > 0 {
+				named = append(named, Named{r.weaknesses, r.steps})
+			}
+		}
+	}
+	if !reported {
+		return nil, 0, errors.New("it lists no results, so nothing was checked")
+	}
+	return named, doubts, nil
 }
 
 // rule answers a result's rule by its id, or by its place in the list of the

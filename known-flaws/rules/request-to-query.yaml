@@ -1,0 +1,52 @@
+# One rule for each language that follows a request's value across files to a
+# query. They go with the made-up apps, and are no rules to keep: Caliper ships
+# none.
+rules:
+  - id: request-to-query-csharp-sqli
+    mode: taint
+    languages: [csharp]
+    severity: ERROR
+    message: a request's value reaches the text of a query
+    metadata: { category: security, cwe: ["CWE-89"] }
+    options:
+      interfile: true
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              $RET $M(..., [FromQuery] $TY $X, ...) { ... }
+          - focus-metavariable: $X
+    pattern-sinks:
+      - patterns:
+          - pattern: new SqlCommand($Q, ...)
+          - focus-metavariable: $Q
+    pattern-sanitizers: []
+  - id: request-to-query-go-sqli
+    mode: taint
+    languages: [go]
+    severity: ERROR
+    message: a request's value reaches the text of a query
+    metadata: { category: security, cwe: ["CWE-89"] }
+    options:
+      interfile: true
+    pattern-sources:
+      - pattern: $R.URL.Query().Get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: db.Query($Q, ...)
+              - pattern: $U.DB.Query($Q, ...)
+          - focus-metavariable: $Q
+  - id: request-to-query-ts-sqli
+    mode: taint
+    languages: [typescript]
+    severity: ERROR
+    message: a request's value reaches the text of a query
+    metadata: { category: security, cwe: ["CWE-89"] }
+    options:
+      interfile: true
+    pattern-sources:
+      - pattern: $REQ.query.$F
+    pattern-sinks:
+      - patterns:
+          - pattern: pool.query($Q, ...)
+          - focus-metavariable: $Q
