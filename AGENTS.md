@@ -12,6 +12,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/cli` | The commands, the server of agent tools over them, and the test that holds them to `orrery.yaml` |
 | `internal/history` | The history engine: which module a file is in, and what the changes say of each |
 | `internal/ties` | The ties engine: what a name means, what uses a part, what it uses, which laws bind it, and what a change to it reaches |
+| `internal/checkers` | The checkers engine: the list of free checkers, which of them fit a repository, and which have reported |
 | `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
 | `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, the same for two layouts, what a change does to each law, and which parts it touched past its plan |
 | `internal/laws` | The law engine: reads the law file, and says which links break each law and which laws bind a part. It also proves each law can fail, by breaking it on paper |
@@ -114,6 +115,12 @@ meets first:
 - A findings file that does not tell all is an error. A checker that ran and
   found nothing leaves `facts.KindRan`; without it, what it finds is not
   known, which is never the same as none.
+- A checker joins the list in `internal/checkers/list.go` only after someone ran
+  its command and Caliper read the file it left. Its `Driver` is the name in
+  that file, copied exactly, or Caliper never sees that it reported.
+- The first-run line of `caliper shape` and `caliper hot` reads the last kept
+  note and never the findings file, and a fault in the note costs only the
+  line. The edit hook asks for neither.
 - A finding keeps its checker, its rule, and a count, never the checker's
   message: a message may quote a secret, and a note is pushed.
 - The map holds each commit as a change, never a count worked out from

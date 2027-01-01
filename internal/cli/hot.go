@@ -15,6 +15,7 @@ func runHot(c *call) int {
 	if code, ok := t.parse(); !ok {
 		return code
 	}
+	t.hint(*from)
 	m, err := t.read(read.History, read.Size)
 	if err != nil {
 		return t.fail(err)
@@ -27,6 +28,7 @@ func runHot(c *call) int {
 	if t.shallow {
 		head += "This clone's history is cut off, so older changes are not counted.\n"
 	}
+	head += t.firstRun(m)
 	table := [][]string{{"rank", "heat", "changes", "lines", "module"}}
 	for i, h := range hot {
 		table = append(table, []string{strconv.Itoa(i + 1), strconv.Itoa(h.Heat()), strconv.Itoa(h.Changes),

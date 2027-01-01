@@ -27,6 +27,7 @@ func TestHotRanksARepositoryInAnyLanguage(t *testing.T) {
 
 	code, out, stderr := run("hot", "--repo", r.Dir)
 	want := "3 modules at " + last[:12] + ", hottest first. Heat is changes times lines.\n" +
+		"No linter or scanner has reported here. Free ones that fit: gitleaks. To add them: caliper checkers --repo " + quote(r.Dir) + "\n" +
 		"rank  heat  changes  lines  module\n" +
 		"   1    15        3      5  store/\n" +
 		"   2     6        1      6  app/\n" +
@@ -77,7 +78,8 @@ func TestHotNamesTheCallThatReadsMore(t *testing.T) {
 		}
 		pages++
 		args = nil
-		for _, line := range strings.Split(strings.TrimSpace(out), "\n")[2:] {
+		_, table, _ := strings.Cut(strings.TrimSpace(out), "  module\n")
+		for line := range strings.SplitSeq(table, "\n") {
 			if call, more := strings.CutPrefix(line, "more: caliper "); more {
 				args = strings.Fields(call)
 				continue

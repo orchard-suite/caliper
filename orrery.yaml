@@ -191,6 +191,16 @@ features:
   doc: caliper/domains-and-features#plan-contract
   surfaces:
     commands: [caliper plan]
+# The command names the free checkers that fit. caliper shape and caliper hot
+# add one line that leads to it, until a checker has reported.
+- id: first-run
+  title: First run
+  domain: setup
+  status: released
+  since: 0.0.24
+  doc: caliper/domains-and-features#first-run
+  surfaces:
+    commands: [caliper checkers]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

@@ -32,11 +32,13 @@ func runShape(c *call) int {
 	var head string
 	var rows, flags []string
 	if *since == "" {
+		t.hint(*from)
 		m, err := t.read(read.History, read.Size)
 		if err != nil {
 			return t.fail(err)
 		}
 		head, rows = layout(t, look(m, grain))
+		head += t.firstRun(m)
 	} else {
 		t.findings = true
 		was, m, err := t.compare(*since, read.History, read.Size)
