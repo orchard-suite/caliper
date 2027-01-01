@@ -774,6 +774,10 @@ cases:
   `caliper grade` gives no grade.
 - Whoever tunes a reviewer passes `--open`, which leaves the hidden cases out,
   and never opens that file. Nothing locks it.
+- A scan across files takes long on a large TypeScript repository: the engine
+  searches again for each rule. Such a case can name the folders to lay out, as
+  `only: [packages/shop/src]`. The run gives each rule 20 seconds across files,
+  and the score says how many times the scanner gave something up.
 - To score another checker, leave its SARIF as `<name>.sarif` beside each case
   the run laid out, and ask `caliper grade --score` again. A reviewer's file is
   `reviewer.sarif`.

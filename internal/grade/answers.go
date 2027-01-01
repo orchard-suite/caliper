@@ -31,12 +31,12 @@ func (c Case) Answers(files map[string]string) (Answers, error) {
 		for _, p := range f.At {
 			text, held := files[p.Path]
 			switch {
+			case !Within(p.Path, c.Scope):
+				wrong = append(wrong, fmt.Errorf("%s is outside the scope, so no checker is asked about it", p.Path))
 			case !held:
 				wrong = append(wrong, fmt.Errorf("the code has no file %s", p.Path))
 			case p.Last > lineCount(text):
 				wrong = append(wrong, fmt.Errorf("%s has %d lines, and an answer names line %d", p.Path, lineCount(text), p.Last))
-			case !Within(p.Path, c.Scope):
-				wrong = append(wrong, fmt.Errorf("%s is outside the scope, so no checker is asked about it", p.Path))
 			}
 		}
 	}
