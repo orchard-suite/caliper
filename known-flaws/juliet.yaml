@@ -1,0 +1,26 @@
+# The Juliet C# 1.3 suite of NIST, for two weaknesses a request can carry in.
+# Each test is a few files with one flaw. A finding in a method named Bad is
+# right, and one in a method named Good is wrong.
+name: juliet
+kind: public
+scanner-only: its methods are named Bad and Good, so a reader is told the answer
+cases:
+  - name: juliet-query
+    language: csharp
+    folder: juliet/src
+    only: [testcases/CWE89_SQL_Injection, testcasesupport]
+    scope: [testcases/CWE89_SQL_Injection]
+    marks: &marks
+      method: '^\s*(?:public|private|protected|internal)\b[^;=]*?\b(\w+)\s*\('
+      flaw-in: '_bad\.cs:|:Bad'
+      safe-in: '_good\w*\.cs:|:Good'
+      test: '([^/]*_\d\d)[^/]*\.cs$'
+      cwe: [CWE-89]
+  - name: juliet-command
+    language: csharp
+    folder: juliet/src
+    only: [testcases/CWE78_OS_Command_Injection, testcasesupport]
+    scope: [testcases/CWE78_OS_Command_Injection]
+    marks:
+      <<: *marks
+      cwe: [CWE-78, CWE-77, CWE-88]

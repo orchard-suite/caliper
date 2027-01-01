@@ -10,6 +10,7 @@ parts:
   engines:
     - ./internal/checkers
     - ./internal/delta
+    - ./internal/grade
     - ./internal/graph
     - ./internal/history
     - ./internal/laws

@@ -43,7 +43,7 @@ func TestTheCatalogFileNamesTheProgramAndItsDomains(t *testing.T) {
 	for _, d := range f.Domains {
 		got = append(got, d.ID)
 	}
-	want := []string{"structure", "history", "readers", "laws", "pictures", "architect", "publishing", "setup"}
+	want := []string{"structure", "history", "readers", "laws", "pictures", "architect", "reviewer", "publishing", "setup"}
 	if !slices.Equal(got, want) {
 		t.Errorf("domains = %v, want %v", got, want)
 	}

@@ -30,6 +30,9 @@ domains:
 - id: architect
   title: Architect
   doc: caliper/domains-and-features#architect
+- id: reviewer
+  title: Reviewer
+  doc: caliper/domains-and-features#reviewer
 - id: publishing
   title: Publishing
   doc: caliper/domains-and-features#publishing
@@ -212,6 +215,17 @@ features:
   doc: caliper/domains-and-features#catalog-push
   surfaces:
     commands: [caliper push]
+# One command scores a code scanner, an AI reviewer, and both on flaws whose
+# answers are known. The command lays the cases out and scores what was left;
+# scripts/known-flaws.sh in this repository runs the checkers between the two.
+- id: known-flaws
+  title: The known flaws test
+  domain: reviewer
+  status: released
+  since: 0.0.26
+  doc: caliper/domains-and-features#known-flaws
+  surfaces:
+    commands: [caliper grade]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

@@ -1,0 +1,126 @@
+# Small made-up apps, with their answers. In each language one app carries a
+# request's value to a query across files in four ways, and has three places
+# that look the same and are right. The other app has nothing wrong.
+#
+# The rules in rules/ find the four. They show what an engine can follow when
+# a rule asks it to, whatever the rules it ships with.
+name: made-up
+kind: made-up
+cases:
+  - name: go-users
+    language: go
+    folder: apps/go
+    scope: [.]
+    flaws:
+      - name: search
+        says: A plain call into another file carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["store/user.go:15-17", "handlers/user.go:15-18"]
+      - name: lookup
+        says: A call of a method on an object carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["store/user.go:19-21", "handlers/user.go:20-23"]
+      - name: match
+        says: A call through an interface carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["store/user.go:23-25", "handlers/user.go:25-28"]
+      - name: filter
+        says: A value carried in an object carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["store/user.go:27-29", "handlers/user.go:30-33"]
+    safe:
+      - name: exact
+        says: Right, since the value is bound, never joined into the query.
+        cwe: [CWE-89]
+        at: ["store/user.go:40-42", "handlers/user.go:45-48"]
+      - name: admins
+        says: Right, since only a fixed value reaches the query.
+        cwe: [CWE-89]
+        at: ["store/user.go:31-33", "handlers/user.go:35-38"]
+      - name: audit
+        says: Right, since the value goes to the log, and a fixed one to the query.
+        cwe: [CWE-89]
+        at: ["store/user.go:35-38", "handlers/user.go:40-43"]
+  - name: go-notes
+    language: go
+    folder: apps/go-notes
+    scope: [.]
+    clean: true
+  - name: csharp-users
+    language: csharp
+    folder: apps/csharp
+    scope: [.]
+    flaws:
+      - name: search
+        says: A plain call into another file carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:12-17", "Controllers/UserController.cs:20-23"]
+      - name: lookup
+        says: A call of a method on an object carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:24-28", "Controllers/UserController.cs:26-29"]
+      - name: match
+        says: A call through an interface carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:30-34", "Controllers/UserController.cs:32-35"]
+      - name: filter
+        says: A value carried in an object carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:36-40", "Controllers/UserController.cs:38-42"]
+    safe:
+      - name: exact
+        says: Right, since the value is bound, never joined into the query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:55-60", "Controllers/UserController.cs:57-60"]
+      - name: admins
+        says: Right, since only a fixed value reaches the query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:42-46", "Controllers/UserController.cs:45-48"]
+      - name: audit
+        says: Right, since the value goes to the log, and a fixed one to the query.
+        cwe: [CWE-89]
+        at: ["Data/UserRepository.cs:48-53", "Controllers/UserController.cs:51-54"]
+  - name: csharp-notes
+    language: csharp
+    folder: apps/csharp-notes
+    scope: [.]
+    clean: true
+  - name: typescript-users
+    language: typescript
+    folder: apps/typescript
+    scope: [.]
+    flaws:
+      - name: search
+        says: A plain call into another file carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:9-11", "src/routes/user.ts:9-12"]
+      - name: lookup
+        says: A call of a method on an object carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:14-16", "src/routes/user.ts:14-17"]
+      - name: match
+        says: A call through an interface carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:18-20", "src/routes/user.ts:19-22"]
+      - name: filter
+        says: A value carried in an object carries a request's value into the text of a query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:22-24", "src/routes/user.ts:24-27"]
+    safe:
+      - name: exact
+        says: Right, since the value is bound, never joined into the query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:35-37", "src/routes/user.ts:39-42"]
+      - name: admins
+        says: Right, since only a fixed value reaches the query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:26-28", "src/routes/user.ts:29-32"]
+      - name: audit
+        says: Right, since the value goes to the log, and a fixed one to the query.
+        cwe: [CWE-89]
+        at: ["src/data/userRepo.ts:30-33", "src/routes/user.ts:34-37"]
+  - name: typescript-notes
+    language: typescript
+    folder: apps/typescript-notes
+    scope: [.]
+    clean: true

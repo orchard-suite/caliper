@@ -49,6 +49,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper push` | Sends HEAD's numbers and laws to an Orrery catalog, after a landing |
+| `caliper grade` | Scores a code scanner, an AI reviewer, and both on flaws whose answers are known |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
@@ -716,9 +717,71 @@ repository's entry in the catalog.
 - Where the estate keeps its `sw_repository` in git, the hub takes no fields
   from a push. Add the ones `--print` lists there.
 
+## Score a checker on known flaws
+
+How many real flaws does your code scanner find, and would an AI reviewer
+find the rest? One command answers, on flaws you already know:
+
+```sh
+scripts/known-flaws.sh --minutes 20 --dollars 5 known-flaws/made-up.yaml
+```
+
+It runs the scanner alone as its rules ship, again with every rule that
+follows data told to follow it across files, and then a plain AI review. It
+scores each alone and both together, by language, and names what each missed.
+It fetches Opengrep and its open rules at one version each, and keeps them
+outside this repository. It needs `jq`, `perl`, Go, and Claude Code signed in.
+
+Someone starts it by hand. It refuses to run without a cap on time and on
+money, and in a pipeline or a git hook. A run that stopped goes on with the
+same `--out`. `--dollars 0` runs the scanner alone.
+
+| File here | Holds |
+| --- | --- |
+| `known-flaws/made-up.yaml` | Small apps in C#, Go, and TypeScript, one with flaws and one with none in each. They show what a checker can follow |
+| `known-flaws/public.yaml` | OWASP Juice Shop, in TypeScript, with its answers taken out before anyone reads it |
+| `known-flaws/juliet.yaml` | Two parts of NIST's Juliet suite for C#. No reviewer is asked, since its methods are named `Bad` and `Good` |
+
+A model may have read public code and its answers. So each kind is scored
+apart, and only your own code is the grade. Your cases stay with you, in a
+file of your own:
+
+```yaml
+name: shop
+kind: own
+hidden: false
+cases:
+  - name: order-page
+    language: go
+    repository: ~/source/shop
+    fix: 3f1c2ab
+    scope: [internal/orders]
+    flaws:
+      - name: orders-of-others
+        says: Anyone signed in reads another customer's order, because nobody checks whose it is.
+        cwe: [CWE-639, CWE-862]
+        at: ["internal/orders/page.go:40-58"]
+```
+
+- A case is the code at the commit before `fix`. With `state: fixed` it is the
+  code at the fix, and its places go under `safe`: naming that flaw there is a
+  false alarm.
+- A finding counts when it is on a flaw's lines, or its path passes through
+  them, and it shares one of the flaw's weaknesses (CWE). A finding about
+  nothing in the file is counted as not judged, since it may be real.
+- Put half of your cases in a file with `hidden: true`, in each language. The
+  score counts them and never names what was missed there. Without them
+  `caliper grade` gives no grade.
+- Whoever tunes a reviewer passes `--open`, which leaves the hidden cases out,
+  and never opens that file. Nothing locks it.
+- To score another checker, leave its SARIF as `<name>.sarif` beside each case
+  the run laid out, and ask `caliper grade --score` again. A reviewer's file is
+  `reviewer.sarif`.
+
 ## What it holds to
 
-- It ships no rule and gives no score. A repository's rules are its own.
+- It ships no rule and gives code no score. A repository's rules are its own.
+  The one thing it scores is a [checker](#score-a-checker-on-known-flaws).
 - Nothing requires it.
 - It writes no reader for Python. A Python repository still gets what the
   readers for every language give.
