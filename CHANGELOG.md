@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.25](https://github.com/orchard-suite/caliper/compare/v0.0.24...v0.0.25) (2027-01-01)
+
+### Features
+
+* **caliper:** send a repository's numbers to the catalog ([861f1d1](https://github.com/orchard-suite/caliper/commit/861f1d13c86e4c0945aa90a1887b58799561420a))
+
 ## [0.0.24](https://github.com/orchard-suite/caliper/compare/v0.0.23...v0.0.24) (2027-01-01)
 
 ### Features
