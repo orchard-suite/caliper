@@ -79,8 +79,10 @@ mappings:
   # whose findings also reach the forge's code scanning, or they count twice.
   #
   # Each field is the forge's two counts, as `standard` reads them, and the
-  # checkers' count on top. A checker with no finding adds nothing, not a
-  # zero, so it never hides that the forge did not say.
+  # checkers' count on top. A checker you name that ran and found nothing adds
+  # a zero, so a clean scan is known to be clean. One that never ran adds
+  # nothing: where the forge gives no count either, the rule says no data. A
+  # count the forge does give stands by itself, a zero too.
   - kind: repository
     blueprint: sw_repository
     each: '[{"critical": [], "high": []}]'
@@ -90,9 +92,13 @@ mappings:
     fields:
       alerts_critical: >-
         sum([entity.fields.?dependabot_critical.orValue(null), entity.fields.?code_scanning_critical.orValue(null)]
-        + entity.fields.?findings_by_kind.orValue([])
+        + (entity.fields.?findings_checkers.orValue(null) != null ? entity.fields.findings_checkers : [])
+        .filter(c, item.critical.exists(n, n == c || n.startsWith(c + "/"))).map(c, 0)
+        + (entity.fields.?findings_by_kind.orValue(null) != null ? entity.fields.findings_by_kind : [])
         .filter(f, f.count > 0 && (f.checker in item.critical || f.checker + "/" + f.rule in item.critical)).map(f, f.count))
       alerts_high: >-
         sum([entity.fields.?dependabot_high.orValue(null), entity.fields.?code_scanning_high.orValue(null)]
-        + entity.fields.?findings_by_kind.orValue([])
+        + (entity.fields.?findings_checkers.orValue(null) != null ? entity.fields.findings_checkers : [])
+        .filter(c, item.high.exists(n, n == c || n.startsWith(c + "/"))).map(c, 0)
+        + (entity.fields.?findings_by_kind.orValue(null) != null ? entity.fields.findings_by_kind : [])
         .filter(f, f.count > 0 && (f.checker in item.high || f.checker + "/" + f.rule in item.high)).map(f, f.count))

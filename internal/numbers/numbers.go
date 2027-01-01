@@ -44,6 +44,9 @@ type Number struct {
 type Found struct {
 	// Known says some checker looked. With none, nothing is known.
 	Known bool
+	// Ran are the checkers that looked, in the order of their names. One that
+	// found nothing is here and has no kind.
+	Ran   []string
 	Total int
 	// Kinds are in the order of their checkers, and then of their rules.
 	Kinds []Kind
@@ -124,7 +127,7 @@ func Of(m *facts.Map, file *laws.File) (Numbers, error) {
 // theirs.
 func found(m *facts.Map) Found {
 	ran := m.Ran()
-	out := Found{Known: len(ran) > 0}
+	out := Found{Known: len(ran) > 0, Ran: ran}
 	kinds := map[[2]string]int{}
 	for _, f := range m.Findings() {
 		if slices.Contains(ran, f.Checker) {

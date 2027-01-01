@@ -95,3 +95,7 @@ Rules can then read each law (`structure_law`), each part that breaks one
 (`structure_part`), and the numbers (`structure` on `repository`). To count a
 checker's findings as open alerts of the repository, name the checker on the
 one line the file marks. It is off until you do.
+
+A checker you name that ran and found nothing counts as zero. One that never ran
+adds nothing, so a repository that neither it nor the forge has looked at says
+no data.

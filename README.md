@@ -682,6 +682,7 @@ What it sends of the repository:
 | `structure_old_breaks` | How many breaks of its laws about structure stand. What a law holds of a checker counts below |
 | `structure_hidden_ties` | How many pairs of files often change together with no link |
 | `findings_total`, `findings_by_kind` | What its checkers found: a count for each checker and rule. `findings_evidence` says the most met in words |
+| `findings_checkers` | The checkers that ran, those that found nothing too. So a clean scan reads as clean, and not as never run |
 | `structure_commit` | The commit they were read from |
 
 - Each of the first three comes with `_evidence`, the few worst of what it is
