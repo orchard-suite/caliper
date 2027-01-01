@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
@@ -39,6 +40,9 @@ const (
 	Layers Rule = "layers"
 	// NoCycles says no module of the parts uses itself through others of them.
 	NoCycles Rule = "no-cycles"
+	// NothingNew says the checkers it names find nothing they did not find
+	// before. It is the one rule about what was found, and not about links.
+	NothingNew Rule = "nothing-new-from"
 )
 
 // Origin is what a law comes from.
@@ -66,10 +70,13 @@ type Law struct {
 	Fix  string
 	Rule Rule
 	// Parts names what the law is about, and Others what the rule says of it.
-	// Layers and NoCycles have no Others.
+	// Layers and NoCycles have no Others, and NothingNew has neither.
 	Parts, Others []string
 	// Order names the parts of each layer, the top first, for Layers alone.
 	Order [][]string
+	// Checkers are the linters and scanners NothingNew holds, each by the name
+	// it gives itself in the findings file it writes.
+	Checkers []string
 	// Ceiling is the most breaks the law may have, and nil when it names none.
 	Ceiling *int
 }
@@ -120,6 +127,7 @@ type lawText struct {
 	UsedOnlyBy names   `yaml:"used-only-by"`
 	Layers     []names `yaml:"layers"`
 	NoCycles   names   `yaml:"no-cycles"`
+	NothingNew names   `yaml:"nothing-new-from"`
 	Ceiling    *int    `yaml:"ceiling"`
 }
 
@@ -258,6 +266,7 @@ func (l lawText) law(parts map[string]names) (Law, []error) {
 	rule(UsedOnlyBy, len(l.UsedOnlyBy) > 0, l.Part, l.UsedOnlyBy)
 	rule(NoCycles, len(l.NoCycles) > 0, l.NoCycles, nil)
 	rule(Layers, len(l.Layers) > 0, nil, nil)
+	rule(NothingNew, len(l.NothingNew) > 0, nil, nil)
 	if law.Rule == Layers {
 		for _, layer := range l.Layers {
 			if len(layer) == 0 {
@@ -270,14 +279,22 @@ func (l lawText) law(parts map[string]names) (Law, []error) {
 			bad("has one layer, and an order takes two")
 		}
 	}
+	if law.Rule == NothingNew {
+		law.Checkers = l.NothingNew
+		for _, err := range checkersWrong(law.Checkers) {
+			bad("%w", err)
+		}
+	}
 	needsPart := law.Rule == UsesOnly || law.Rule == NeverUses || law.Rule == UsedOnlyBy
 	switch {
 	case len(rules) == 0:
-		bad("holds its parts to nothing: give %s, %s, %s, %s, or %s", UsesOnly, NeverUses, UsedOnlyBy, Layers, NoCycles)
+		bad("holds its parts to nothing: give %s, %s, %s, %s, %s, or %s", UsesOnly, NeverUses, UsedOnlyBy, Layers, NoCycles, NothingNew)
 	case len(rules) > 1:
 		bad("has %s, and a law holds one rule", strings.Join(rules, " and "))
 	case needsPart && len(l.Part) == 0:
 		bad("does not say which part it is about: give part")
+	case law.Rule == NothingNew && len(l.Part) > 0:
+		bad("gives part, and %s holds the whole repository", law.Rule)
 	case !needsPart && len(l.Part) > 0:
 		bad("gives part, and %s names its parts itself", law.Rule)
 	}
@@ -292,4 +309,54 @@ func (l lawText) law(parts map[string]names) (Law, []error) {
 		named[name] = true
 	}
 	return law, wrong
+}
+
+// checkersWrong says why some names are not checkers a law may hold.
+func checkersWrong(checkers []string) (wrong []error) {
+	seen := map[string]bool{}
+	for _, name := range checkers {
+		switch err := oneLine(name); {
+		case strings.TrimSpace(name) == "":
+			wrong = append(wrong, errors.New("names a checker with no name"))
+		case err != nil:
+			wrong = append(wrong, fmt.Errorf("has %w in the name of a checker", err))
+		case ours(name):
+			// The AI reviewer's findings go by such a name, and no model's review
+			// gates a change. The gate's own findings would hold themselves.
+			wrong = append(wrong, fmt.Errorf("names %q, and no law may hold what Caliper itself or its reviewer finds", name))
+		case seen[name]:
+			wrong = append(wrong, fmt.Errorf("names %q twice", name))
+		}
+		seen[name] = true
+	}
+	return wrong
+}
+
+// ours says a checker is Caliper, or one of its own: its first word is caliper.
+func ours(checker string) bool {
+	words := strings.FieldsFunc(checker, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	return len(words) > 0 && strings.EqualFold(words[0], "caliper")
+}
+
+// Checkers are the ones some law holds, in the order of their names. A file
+// that is nil has none.
+func (f *File) Checkers() []string {
+	if f == nil {
+		return nil
+	}
+	var out []string
+	for _, l := range f.Laws {
+		out = append(out, l.Checkers...)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// Structure answers the laws about links alone, for who asks what an import
+// does: no import makes a checker find anything.
+func (f *File) Structure() *File {
+	if f == nil {
+		return nil
+	}
+	return &File{slices.DeleteFunc(slices.Clone(f.Laws), func(l Law) bool { return l.Rule == NothingNew }), f.parts}
 }

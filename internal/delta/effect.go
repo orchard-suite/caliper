@@ -1,6 +1,7 @@
 package delta
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -30,6 +31,10 @@ type Law struct {
 	// New are the breaks the change makes. Standing are the ones that were
 	// there before it, and Ended the ones it ends, by the names they had.
 	New, Standing, Ended []laws.Break
+	// First are the law's checkers that looked at this tree, and of which
+	// nothing is known before it. What they find is standing: nobody can say
+	// the change made it.
+	First []string
 }
 
 // Effects answers what the change from one tree to another does. carried is
@@ -62,6 +67,14 @@ func Effects(carried *facts.Carried, was, is Tree) Effect {
 // that names it followed.
 func lawsOf(carried *facts.Carried, was, is Tree) []Law {
 	now := func(b laws.Break) string {
+		if b.Found() {
+			part, held := carried.Now(b.Finding.Part)
+			if !held {
+				return "gone:" + b.Name()
+			}
+			b.Finding.Part = part
+			return b.Name()
+		}
 		from, held := carried.Now(b.Link.From)
 		to, also := carried.Now(b.Link.To)
 		if !held || !also {
@@ -87,9 +100,14 @@ func lawsOf(carried *facts.Carried, was, is Tree) []Law {
 	for i, r := range after {
 		s := match(before[i].Breaks, r.Breaks, now, laws.Break.Name, always)
 		out[i] = Law{Result: r, Ended: s.Gone}
+		for _, d := range before[i].Doubts {
+			if d.Why == laws.NeverRan && !slices.Contains(r.Doubts, d) {
+				out[i].First = append(out[i].First, d.Part)
+			}
+		}
 		fresh := map[string]bool{}
 		for _, b := range s.New {
-			fresh[b.Name()] = !own[b.Name()]
+			fresh[b.Name()] = !own[b.Name()] && !(b.Found() && slices.Contains(out[i].First, b.Finding.Checker))
 		}
 		for _, b := range r.Breaks {
 			if fresh[b.Name()] {

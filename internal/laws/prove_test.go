@@ -82,3 +82,22 @@ laws:
 		t.Errorf("a law that notices another link passes for one that can fail: %+v", blind)
 	}
 }
+
+// A law about a checker notices a finding, whether or not any is known.
+func TestALawOfFindingsCanFail(t *testing.T) {
+	f, err := Parse([]byte("laws:\n- {name: held, says: A., from: {decision: B}, fix: C., nothing-new-from: [lint, scan]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := world(t)
+	proofs, err := f.Prove(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := proofs[0]; len(p.Tried) != 2 || !p.CanFail() || len(m.Findings()) != 0 {
+		t.Errorf("the law reads as one that cannot fail: %+v", p)
+	}
+	if r := f.Judge(m)[0]; !r.Blind() || len(r.Breaks) != 0 {
+		t.Errorf("with no word from a checker the law reads as kept: %+v", r)
+	}
+}

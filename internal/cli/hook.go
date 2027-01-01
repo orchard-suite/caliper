@@ -109,7 +109,7 @@ func (t *target) news(c *read.Checkout, agent string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	made, err := t.effect(c, commit)
+	made, err := t.effect(c, commit, false)
 	if errors.Is(err, errRefused) {
 		now.Of = []string{err.Error()}
 		if slices.Contains(told.Of, err.Error()) {

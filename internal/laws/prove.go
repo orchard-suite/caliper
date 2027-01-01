@@ -7,15 +7,15 @@ import (
 	"github.com/orchard-suite/caliper/internal/history"
 )
 
-// Proof is whether a law can fail. Links that should break it were put on
-// paper, and the law judged again.
+// Proof is whether a law can fail. What should break it was put on paper, and
+// the law judged again.
 type Proof struct {
 	Law string
-	// Tried are the links, and Missed the ones the law did not notice.
-	Tried, Missed []facts.Link
+	// Tried are the breaks, and Missed the ones the law did not notice.
+	Tried, Missed []Break
 }
 
-// CanFail says the law noticed every link that should break it, and that
+// CanFail says the law noticed everything that should break it, and that
 // there was one. A law that cannot fail guards nothing.
 func (p Proof) CanFail() bool { return len(p.Tried) > 0 && len(p.Missed) == 0 }
 
@@ -37,7 +37,7 @@ func (f *File) Prove(m *facts.Map) ([]Proof, error) {
 	all := m.Clone() // a link breaks these laws whatever other links there are
 	for i, law := range f.Laws {
 		p := prover{judge{code: c, file: f, law: law}}
-		proofs[i] = Proof{Law: law.Name, Tried: p.links()}
+		proofs[i] = Proof{Law: law.Name, Tried: p.breaks()}
 		paper := all
 		if law.Rule == NoCycles {
 			paper = m.Clone() // another law's links might close the cycle
@@ -58,22 +58,29 @@ func (f *File) Prove(m *facts.Map) ([]Proof, error) {
 	return proofs, nil
 }
 
-// settle keeps the links a result has no break for.
+// settle keeps the breaks a result does not hold.
 func (p *Proof) settle(r Result) {
 	noticed := map[string]bool{}
 	for _, b := range r.Breaks {
-		noticed[b.Link.Name()] = true
+		noticed[b.Name()] = true
 	}
-	for _, l := range p.Tried {
-		if !noticed[l.Name()] {
-			p.Missed = append(p.Missed, l)
+	for _, b := range p.Tried {
+		if !noticed[b.Name()] {
+			p.Missed = append(p.Missed, b)
 		}
 	}
 }
 
-// draw puts links on a map, with the ends it lacks.
-func draw(m *facts.Map, links []facts.Link) error {
-	for _, l := range links {
+// draw puts on a map what each break is made of, with the ends it lacks.
+func draw(m *facts.Map, breaks []Break) error {
+	for _, b := range breaks {
+		if b.Found() {
+			if err := m.AddFinding(b.Finding); err != nil {
+				return err
+			}
+			continue
+		}
+		l := b.Link
 		for _, id := range []facts.ID{l.From, l.To} {
 			if _, held := m.Part(id); held {
 				continue
@@ -93,8 +100,20 @@ func draw(m *facts.Map, links []facts.Link) error {
 	return nil
 }
 
-// prover works out links that should break one law.
+// prover works out what should break one law.
 type prover struct{ judge }
+
+func (p *prover) breaks() []Break {
+	var out []Break
+	for _, checker := range p.law.Checkers {
+		out = append(out, Break{Law: p.law.Name, Nth: 1,
+			Finding: facts.Finding{Part: facts.Repository(), Checker: checker, Rule: "a-rule-nobody-has", Count: 1, Reader: onPaper}})
+	}
+	for _, l := range p.links() {
+		out = append(out, Break{Law: p.law.Name, Link: l})
+	}
+	return out
+}
 
 func link(from, to facts.ID) facts.Link {
 	return facts.Link{From: from, To: to, Kind: facts.Imports, Sources: []facts.Source{{Provenance: facts.Declared, Reader: onPaper}}}

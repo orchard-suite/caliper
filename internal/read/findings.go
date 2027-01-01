@@ -26,14 +26,11 @@ const findingsReader = "findings"
 // are on. Any other commit, and any read with no path, gets the findings kept
 // with the last landing at or before it, each on the name its file has now.
 func (c *Checkout) Findings(ctx context.Context, m *facts.Map, commit, from string) error {
-	now := c.edits
-	if now == "" {
-		var err error
-		if now, err = c.repo.Commit(ctx, "HEAD"); err != nil {
-			return err
-		}
+	now, err := c.Now(ctx, commit)
+	if err != nil {
+		return err
 	}
-	if from != "" && commit == now {
+	if from != "" && now {
 		found, err := c.found(ctx, m, from)
 		if err != nil {
 			return err
@@ -45,6 +42,34 @@ func (c *Checkout) Findings(ctx context.Context, m *facts.Map, commit, from stri
 		return err
 	}
 	return addFindings(m, kept)
+}
+
+// Now says a commit is the tree that what a checker left speaks for.
+func (c *Checkout) Now(ctx context.Context, commit string) (bool, error) {
+	now := c.edits
+	if now == "" {
+		var err error
+		if now, err = c.repo.Commit(ctx, "HEAD"); err != nil {
+			return false, err
+		}
+	}
+	return commit == now, nil
+}
+
+// FindingsThere puts on the map of a commit what the SARIF files at a path say
+// of it. Whoever asks knows the checkers ran on that commit. They may have run
+// in another worktree that holds it, and some write whole paths, which then
+// start at the top of that one.
+func (c *Checkout) FindingsThere(ctx context.Context, m *facts.Map, commit, from string) error {
+	tops, err := c.repo.Worktrees(ctx, commit)
+	if err != nil {
+		return err
+	}
+	found, err := c.found(ctx, m, from, tops...)
+	if err != nil {
+		return err
+	}
+	return m.Merge(found)
 }
 
 // addFindings adds to a map what checkers found on another, and which looked.
@@ -62,8 +87,10 @@ func addFindings(m, from *facts.Map) error {
 	return nil
 }
 
-// found answers what the findings files at a path say of the tree on a map.
-func (c *Checkout) found(ctx context.Context, m *facts.Map, from string) (*facts.Map, error) {
+// found answers what the findings files at a path say of the tree on a map. A
+// whole path in them starts at the top of this worktree, or of another one
+// named.
+func (c *Checkout) found(ctx context.Context, m *facts.Map, from string, others ...string) (*facts.Map, error) {
 	top, _, err := c.repo.Top(ctx)
 	if err != nil {
 		return nil, err
@@ -71,6 +98,7 @@ func (c *Checkout) found(ctx context.Context, m *facts.Map, from string) (*facts
 	if from = filepath.FromSlash(from); !filepath.IsAbs(from) {
 		from = filepath.Join(top, from)
 	}
+	tops := append([]string{top}, others...)
 	files, err := sarifFiles(from)
 	if err != nil {
 		return nil, err
@@ -84,6 +112,7 @@ func (c *Checkout) found(ctx context.Context, m *facts.Map, from string) (*facts
 	}
 	times := map[key]int{}
 	out := facts.New()
+	told := map[string]bool{} // of each checker, whether its run listed what it found
 	for _, file := range files {
 		text, err := os.ReadFile(file)
 		if err != nil {
@@ -94,6 +123,10 @@ func (c *Checkout) found(ctx context.Context, m *facts.Map, from string) (*facts
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 		for _, run := range runs {
+			if before, known := told[run.checker]; known && before != run.reported {
+				return nil, fmt.Errorf("%s: %s lists what it found in one run and not in another, so what it found is not all there is", file, run.checker)
+			}
+			told[run.checker] = run.reported
 			if !run.reported {
 				continue
 			}
@@ -102,7 +135,7 @@ func (c *Checkout) found(ctx context.Context, m *facts.Map, from string) (*facts
 			}
 			here := map[key]int{}
 			for _, r := range run.results {
-				part := seat(m, top, r)
+				part := seat(m, tops, r)
 				k := key{part, run.checker, r.rule, "", r.at}
 				if part == facts.Repository() {
 					k.path = r.path
@@ -122,14 +155,14 @@ func (c *Checkout) found(ctx context.Context, m *facts.Map, from string) (*facts
 
 // seat answers the part a result sits on: its file, or the repository when it
 // is of no file the tree holds, such as one a build made.
-func seat(m *facts.Map, top string, r result) facts.ID {
+func seat(m *facts.Map, tops []string, r result) facts.ID {
 	file := r.path
 	if whole(file) {
-		file, _ = within(top, file)
+		file, _ = within(tops, file)
 	} else if r.base != "" {
 		// A base elsewhere is where the tree sat on the machine that checked it,
 		// so the path still starts at the top of the tree.
-		if at, held := within(top, r.base); held {
+		if at, held := within(tops, r.base); held {
 			file = path.Join(at, file)
 		}
 	}
@@ -141,22 +174,29 @@ func seat(m *facts.Map, top string, r result) facts.ID {
 	return facts.Repository()
 }
 
-// within answers a whole path from the top of the tree, with slashes, and
-// false when it is not in the tree. A checker may have reached the tree
-// through a link, where git names the directory itself.
-func within(top, file string) (string, bool) {
+// within answers a whole path from the top of the tree it is in, with slashes,
+// and false when it is in none of them. A worktree may sit in another one, so
+// the nearest top counts. A checker may have reached the tree through a link,
+// where git names the directory itself.
+func within(tops []string, file string) (string, bool) {
 	file = filepath.FromSlash(file)
 	for _, resolve := range []func(string) (string, error){filepath.Abs, filepath.EvalSymlinks} {
-		if top == "" {
-			break
-		}
 		at, err := resolve(file)
 		if err != nil {
 			continue
 		}
-		rel, err := filepath.Rel(filepath.FromSlash(top), at)
-		if err == nil && filepath.IsLocal(rel) {
-			return filepath.ToSlash(rel), true
+		best, held := "", false
+		for _, top := range tops {
+			if top == "" {
+				continue
+			}
+			rel, err := filepath.Rel(filepath.FromSlash(top), at)
+			if err == nil && filepath.IsLocal(rel) && (!held || len(rel) < len(best)) {
+				best, held = rel, true
+			}
+		}
+		if held {
+			return filepath.ToSlash(best), true
 		}
 	}
 	return "", false

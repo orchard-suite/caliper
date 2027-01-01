@@ -109,8 +109,8 @@ func Of(g delta.Gate, version string) ([]byte, error) {
 	}
 	add := func(l laws.Law, level, state, why string, breaks []laws.Break) {
 		for _, b := range breaks {
-			text := fmt.Sprintf("%s uses %s. %s Fix: %s%s", b.Link.From.Label(), b.Link.To.Label(), l.Says, l.Fix, why)
-			r.Results = append(r.Results, result{l.Name, index(l), level, message{text}, []location{place(b.Link.From)},
+			text := fmt.Sprintf("%s. %s Fix: %s%s", told(b), l.Says, l.Fix, why)
+			r.Results = append(r.Results, result{l.Name, index(l), level, message{text}, []location{place(b.At())},
 				map[string]string{breakPrint: b.Name()}, state})
 		}
 	}
@@ -147,8 +147,25 @@ func Of(g delta.Gate, version string) ([]byte, error) {
 	return b.Bytes(), err
 }
 
-// place is where a part is. Only a file has a place in the tree.
+// told is what a break is, with no stop at its end. It holds none of a
+// checker's own words: those may quote a secret, and the map keeps none.
+func told(b laws.Break) string {
+	if !b.Found() {
+		return b.Link.From.Label() + " uses " + b.Link.To.Label()
+	}
+	in := b.Finding.Part.Label()
+	if b.Finding.Part == facts.Repository() {
+		in = "the repository, in no file it holds"
+	}
+	return fmt.Sprintf("%s found %s in %s", b.Finding.Checker, b.Finding.Rule, in)
+}
+
+// place is where a part is. Only a file has a place in the tree. What is of
+// no file is shown at the laws, since a forge shows nothing that has no place.
 func place(id facts.ID) location {
+	if id == facts.Repository() {
+		id = facts.File(laws.Path)
+	}
 	if id.Grain() == facts.GrainFile {
 		return location{Physical: &physical{artifact{(&url.URL{Path: id.Path()}).String(), "%SRCROOT%"}}}
 	}

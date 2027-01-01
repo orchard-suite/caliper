@@ -45,11 +45,21 @@ type call struct {
 	args           []string
 	stdin          io.Reader
 	stdout, stderr io.Writer
+	// env answers what a variable holds, and is the process's own when nil.
+	// Tests that run at once each give theirs.
+	env func(name string) string
 	// agent says an agent's tool asked, so the answer names calls of tools.
 	agent bool
 	// describe is set to learn what the command takes. It is handed that in
 	// place of a run.
 	describe func(t *target)
+}
+
+func (c *call) getenv(name string) string {
+	if c.env == nil {
+		return os.Getenv(name)
+	}
+	return c.env(name)
 }
 
 func (c command) answers(word string) bool {
@@ -86,6 +96,10 @@ func commands() []command {
 
 // Main runs one command and answers its exit code.
 func Main(args []string, stdout, stderr io.Writer) int {
+	return runIn(nil, args, stdout, stderr)
+}
+
+func runIn(env func(name string) string, args []string, stdout, stderr io.Writer) int {
 	// Stopped by hand, a command still clears away what it wrote.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -94,7 +108,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, c := range commands() {
 		if c.answers(args[0]) {
-			return c.run(&call{ctx: ctx, verb: c.name, args: args[1:], stdin: os.Stdin, stdout: stdout, stderr: stderr})
+			return c.run(&call{ctx: ctx, verb: c.name, args: args[1:], stdin: os.Stdin, stdout: stdout, stderr: stderr, env: env})
 		}
 	}
 	fmt.Fprintf(stderr, "caliper: unknown command %q; run caliper help\n", args[0])

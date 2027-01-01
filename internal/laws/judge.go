@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/graph"
@@ -13,7 +14,8 @@ import (
 // Result is how a repository stands against one of its laws.
 type Result struct {
 	Law Law
-	// Breaks are the links that break it, in the order of their names.
+	// Breaks are the links, or the findings, that break it, in the order of
+	// their names.
 	Breaks []Break
 	// Doubts are the names in the law the code has no answer for.
 	Doubts []Doubt
@@ -25,14 +27,37 @@ func (r Result) Blind() bool {
 	return slices.ContainsFunc(r.Doubts, func(d Doubt) bool { return d.Why != Unused })
 }
 
-// Break is one link that breaks a law.
+// Break is one link that breaks a law, or one time a checker met its rule in
+// one place.
 type Break struct {
 	Law  string
 	Link facts.Link
+	// Finding and Nth are set where a checker found it, and Link is not. Nth
+	// counts from 1. A finding holds no line, so which of several is the new
+	// one is not known: the last ones are, when there are more than before.
+	Finding facts.Finding
+	Nth     int
 }
 
-// Name is the law and the link, which last when the code moves.
-func (b Break) Name() string { return b.Law + "\t" + b.Link.Name() }
+// Found says a checker found it, and no link makes it.
+func (b Break) Found() bool { return b.Nth > 0 }
+
+// At is the part that breaks the law.
+func (b Break) At() facts.ID {
+	if b.Found() {
+		return b.Finding.Part
+	}
+	return b.Link.From
+}
+
+// Name is the law and the link, or the law and the finding, which last when
+// the code moves.
+func (b Break) Name() string {
+	if b.Found() {
+		return b.Law + "\t" + b.Finding.Name() + "\t" + strconv.Itoa(b.Nth)
+	}
+	return b.Law + "\t" + b.Link.Name()
+}
 
 // Why says why a name in a law has no answer.
 type Why string
@@ -50,20 +75,30 @@ const (
 	InsidePackage Why = "what uses one file of a package is not known, so name its directory"
 	// TwoLayers is code that two layers of one law hold.
 	TwoLayers Why = "another layer holds some of it too"
+	// NeverRan is a checker nobody brought findings of. That is never the same
+	// as one that found nothing.
+	NeverRan Why = "no findings of this checker are known here, not even that it found none"
 )
 
 // Doubt is one name in a law the code has no answer for.
 type Doubt struct {
-	// Part is the name the law uses, and Code what the file says it is.
+	// Part is the name the law uses, and Code what the file says it is, which
+	// is nothing for a checker.
 	Part, Code string
 	Why        Why
 }
 
-func (d Doubt) String() string { return fmt.Sprintf("%s is %s: %s", d.Part, d.Code, d.Why) }
+func (d Doubt) String() string {
+	if d.Code == "" {
+		return fmt.Sprintf("%s: %s", d.Part, d.Why)
+	}
+	return fmt.Sprintf("%s is %s: %s", d.Part, d.Code, d.Why)
+}
 
 // Judge answers how a map stands against each law. A link a test makes
 // breaks none: a test may reach what the code it tests may not. Neither does
-// a link of code another repository holds.
+// a link of code another repository holds. What a checker finds in a test
+// counts, since a secret there is no less known.
 func (f *File) Judge(m *facts.Map) []Result {
 	c := codeOf(m)
 	results := make([]Result, 0, len(f.Laws))
@@ -80,6 +115,8 @@ func (f *File) judge(c *code, law Law) Result {
 		j.layers()
 	case NoCycles:
 		j.cycles()
+	case NothingNew:
+		j.found()
 	default:
 		j.uses()
 	}
@@ -172,7 +209,7 @@ type judge struct {
 	doubts []Doubt
 }
 
-func (j *judge) broken(l facts.Link) { j.breaks = append(j.breaks, Break{j.law.Name, l}) }
+func (j *judge) broken(l facts.Link) { j.breaks = append(j.breaks, Break{Law: j.law.Name, Link: l}) }
 
 // group answers the code of some names, and doubts each name that has none.
 // used says the law asks what uses that code.
@@ -304,4 +341,23 @@ func (j *judge) cycles() {
 		}
 	}
 	slices.SortFunc(j.breaks, func(a, b Break) int { return cmp.Compare(a.Name(), b.Name()) })
+}
+
+// found judges what checkers found. Each time a rule was met is a break, so a
+// law's count, its ceiling, and what is new are told as for links.
+func (j *judge) found() {
+	ran := j.code.m.Ran()
+	for _, checker := range j.law.Checkers {
+		if !slices.Contains(ran, checker) {
+			j.doubts = append(j.doubts, Doubt{Part: checker, Why: NeverRan})
+		}
+	}
+	for _, f := range j.code.m.Findings() {
+		if !slices.Contains(j.law.Checkers, f.Checker) {
+			continue
+		}
+		for n := range f.Count {
+			j.breaks = append(j.breaks, Break{Law: j.law.Name, Finding: f, Nth: n + 1})
+		}
+	}
 }

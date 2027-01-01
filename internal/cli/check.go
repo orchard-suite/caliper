@@ -83,6 +83,7 @@ func (t *target) tried(c *read.Checkout, change whatif.Change) (string, []string
 	if err != nil {
 		return "", nil, err
 	}
+	file = file.Structure()
 	m, err := t.mapOf(c, t.commit, nil)
 	if err != nil {
 		return "", nil, err
@@ -97,11 +98,15 @@ func (t *target) tried(c *read.Checkout, change whatif.Change) (string, []string
 
 // made answers for the change from a commit to what was read.
 func (t *target) made(c *read.Checkout, commit string) (string, []string, error) {
-	m, err := t.effect(c, commit)
+	checked, err := t.checked(c)
 	if err != nil {
 		return "", nil, err
 	}
-	return madeHead(t, commit, m.effect, m.laws, m.edited), effectRows(m.effect, inCode), nil
+	m, err := t.effect(c, commit, checked)
+	if err != nil {
+		return "", nil, err
+	}
+	return madeHead(t, commit, m), effectRows(m.effect, inCode), nil
 }
 
 // change is one already made, and what it does.
@@ -109,10 +114,14 @@ type change struct {
 	effect delta.Effect
 	laws   *laws.File // the ones it is judged by, and nil where there are none
 	edited bool       // it edits the laws
+	// unasked is how many laws of what checkers find were left out.
+	unasked int
 }
 
 // effect works out what the change from a commit to what was read does.
-func (t *target) effect(c *read.Checkout, commit string) (*change, error) {
+// checked says to judge the laws of what checkers find too, which reads a
+// findings file. Any other answer leaves them out.
+func (t *target) effect(c *read.Checkout, commit string, checked bool) (*change, error) {
 	file, err := t.laws(c, t.commit)
 	if err != nil {
 		return nil, err
@@ -122,12 +131,19 @@ func (t *target) effect(c *read.Checkout, commit string) (*change, error) {
 	if err != nil && !errors.Is(err, errRefused) {
 		return nil, err
 	}
+	made := &change{laws: file, edited: !file.Same(old)}
+	t.findings = checked && len(file.Checkers()) > 0
+	if !t.findings && file != nil {
+		all := len(file.Laws)
+		file, old = file.Structure(), old.Structure()
+		made.unasked = all - len(file.Laws)
+	}
 	was, m, err := t.beside(c, commit, nil)
 	if err != nil {
 		return nil, err
 	}
-	e := delta.Effects(was.carried, delta.Tree{Map: was.m, Laws: old}, delta.Tree{Map: m, Laws: file})
-	return &change{e, file, !file.Same(old)}, nil
+	made.effect = delta.Effects(was.carried, delta.Tree{Map: was.m, Laws: old}, delta.Tree{Map: m, Laws: file})
+	return made, nil
 }
 
 // triedHead says what was tried on paper, and what it comes to.
@@ -175,7 +191,8 @@ func triedHead(t *target, a *whatif.Answer, lawful bool) string {
 }
 
 // madeHead says which change was read, and what it comes to.
-func madeHead(t *target, since string, e delta.Effect, file *laws.File, edited bool) string {
+func madeHead(t *target, since string, m *change) string {
+	e, file, edited := m.effect, m.laws, m.edited
 	var b strings.Builder
 	fmt.Fprintf(&b, "The change from %.12s to %s.\n", since, t.name())
 	broken, _ := tally(e)
@@ -205,8 +222,25 @@ func madeHead(t *target, since string, e delta.Effect, file *laws.File, edited b
 	case edited:
 		fmt.Fprintf(&b, "Note: the change edits the laws in %s, and is judged by them as they now stand.\n", laws.Path)
 	}
+	if m.unasked > 0 {
+		fmt.Fprintf(&b, "Note: %s what checkers find, which the gate judges and this did not. To ask it now, name what they wrote on this tree in %s.\n",
+			count(m.unasked, "law holds", "laws hold"), findingsVar)
+	}
+	for _, name := range firstLooks(e.Laws) {
+		fmt.Fprintf(&b, "Note: what %s found before the change is not known, so nothing it finds reads as new.\n", short(name))
+	}
 	b.WriteString(blindNote(e))
 	return b.String()
+}
+
+// firstLooks are the checkers nothing was known of before a change.
+func firstLooks(all []delta.Law) []string {
+	var names []string
+	for _, l := range all {
+		names = append(names, l.First...)
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 const noLaws = "The repository has no laws to break: it holds no " + laws.Path + ".\n"
@@ -291,9 +325,9 @@ func effectRows(e delta.Effect, how mood) []string {
 			title += fmt.Sprintf(", %d there already", n)
 		}
 		rows = append(append(rows, title), brokenText(l.Law)...)
-		rows = append(rows, breakRows(l.New, len(l.New))...)
+		rows = append(rows, breakRows(l.New)...)
 		if how == onPaper {
-			rows = append(rows, breakRows(l.Standing, len(l.Standing))...)
+			rows = append(rows, breakRows(l.Standing)...)
 		}
 	}
 	for _, c := range e.Cycles.New {

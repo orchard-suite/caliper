@@ -82,6 +82,13 @@ func TestAWrongLawIsRefused(t *testing.T) {
 		{"a part on both sides", parts + without("used-only-by", "used-only-by: [store, driver]"), `names "driver" twice`},
 		{"a part beside layers", parts + without("used-only-by", "layers: [web, store]"), "gives part, and layers names its parts itself"},
 		{"one layer", parts + strings.Replace(without("used-only-by", "layers: [[web, store]]"), "  part: driver\n", "", 1), "has one layer"},
+		{"a part beside a checker", parts + without("used-only-by", "nothing-new-from: lint"), "gives part, and nothing-new-from holds the whole repository"},
+		{"a checker with no name", held("[lint, '']"), "names a checker with no name"},
+		{"a checker of two lines", held(`"a\nb"`), "more than one line in the name of a checker"},
+		{"a checker twice", held("[lint, lint]"), `names "lint" twice`},
+		{"no checker", held("[]"), "holds its parts to nothing"},
+		{"Caliper's own findings", held("Caliper"), "no law may hold what Caliper itself or its reviewer finds"},
+		{"its reviewer's", held("caliper-reviewer"), "no law may hold what Caliper itself or its reviewer finds"},
 		{"no name", parts + strings.Replace(good, "- name: one-store\n ", "-", 1), "law 1 needs a name"},
 		{"one name twice", parts + good + good, "has the name of another law"},
 		{"an unknown key", parts + good + "  score: 7\n", "score is no key here"},
@@ -107,5 +114,24 @@ func TestAllThatIsWrongIsSaidAtOnce(t *testing.T) {
 	_, err := Parse([]byte(parts + without("from", "") + strings.Replace(without("fix", ""), "one-store", "two", 1)))
 	if err == nil || !strings.Contains(err.Error(), `"one-store" has no source`) || !strings.Contains(err.Error(), `"two" does not say how to fix`) {
 		t.Errorf("two wrong laws answer %v", err)
+	}
+}
+
+// held is a file whose one law is about checkers. It needs no parts.
+func held(checkers string) string {
+	return "laws:\n- {name: held, says: A., from: {decision: B}, fix: C., nothing-new-from: " + checkers + "}\n"
+}
+
+func TestALawNamesTheCheckersItHolds(t *testing.T) {
+	// A name that only starts with the same letters is another tool's.
+	f, err := Parse([]byte(held("[Scan OSS, caliperish, leaks]")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.Checkers(), ","); got != "Scan OSS,caliperish,leaks" {
+		t.Errorf("the law holds %s", got)
+	}
+	if left := f.Structure().Laws; len(left) != 0 {
+		t.Errorf("a law of findings is one of structure: %+v", left)
 	}
 }

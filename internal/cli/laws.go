@@ -22,9 +22,15 @@ func runLaws(c *call) int {
 	}
 	var file *laws.File
 	var m *facts.Map
+	var checked bool
 	err := t.open(func(checkout *read.Checkout) (err error) {
 		if file, err = t.laws(checkout, t.commit); err != nil || file == nil {
 			return err
+		}
+		if t.findings = len(file.Checkers()) > 0; t.findings {
+			if checked, err = t.checked(checkout); err != nil {
+				return err
+			}
 		}
 		m, err = t.mapOf(checkout, t.commit, nil)
 		return err
@@ -48,7 +54,15 @@ func runLaws(c *call) int {
 	if *from < 1 || *from > len(rows) {
 		return t.refuse(fmt.Errorf("--from %d is not one of the %d rows", *from, len(rows)))
 	}
-	fmt.Fprint(c.stdout, page(lawHead(t, stands), rows, *from, func(next int) string {
+	head := lawHead(t, stands)
+	switch {
+	case !t.findings || checked:
+	case len(m.Ran()) > 0:
+		head += "Note: what checkers find is as the last landing kept it, and not of this tree. Name what they wrote in " + findingsVar + " to see it as it is.\n"
+	default:
+		head += "Note: nothing says what checkers find here. Name the SARIF they wrote in " + findingsVar + ".\n"
+	}
+	fmt.Fprint(c.stdout, page(head, rows, *from, func(next int) string {
 		return t.again("from", strconv.Itoa(next))
 	}))
 	return exitOK
@@ -143,12 +157,12 @@ func lawRows(t *target, results []standing) []string {
 		if r.how == toothless {
 			rows = append(rows, toothlessText(r.proof))
 		}
-		shown := len(r.Breaks)
-		if t.word == "" {
-			shown = min(shown, breaksShown)
+		breaks, more := breakRows(r.Breaks), 0
+		if t.word == "" && len(breaks) > breaksShown {
+			breaks, more = breaks[:breaksShown], len(breaks)-breaksShown
 		}
-		rows = append(rows, breakRows(r.Breaks, shown)...)
-		if more := len(r.Breaks) - shown; more > 0 {
+		rows = append(rows, breaks...)
+		if more > 0 {
 			one := *t
 			one.word = r.Law.Name
 			rows = append(rows, fmt.Sprintf("  and %d more: %s", more, one.again("from", "1")))
@@ -162,13 +176,39 @@ func lawText(l laws.Law) []string {
 	return []string{"  " + l.Says, fmt.Sprintf("  from the %s %s", l.Origin, l.Source), "  fix: " + l.Fix}
 }
 
-// breakRows names the first breaks of a law.
-func breakRows(breaks []laws.Break, shown int) []string {
+// breakRows names the breaks of a law. What one checker's rule found in one
+// place is one row, with how often: nothing tells one time from another.
+func breakRows(breaks []laws.Break) []string {
 	var rows []string
-	for _, b := range breaks[:min(shown, len(breaks))] {
-		rows = append(rows, fmt.Sprintf("  break: %s -> %s", short(b.Link.From.Label()), short(b.Link.To.Label())))
+	for i := 0; i < len(breaks); i++ {
+		b := breaks[i]
+		if !b.Found() {
+			rows = append(rows, "  break: "+breakText(b))
+			continue
+		}
+		times := 1
+		for i+1 < len(breaks) && breaks[i+1].Found() && breaks[i+1].Finding.Name() == b.Finding.Name() {
+			i, times = i+1, times+1
+		}
+		row := fmt.Sprintf("  break: %s, %s", breakText(b), count(times, "time", "times"))
+		if before := b.Nth - 1; before > 0 {
+			row += fmt.Sprintf(" more than the %d there already", before)
+		}
+		rows = append(rows, row)
 	}
 	return rows
+}
+
+// breakText is what a break is, in a few words.
+func breakText(b laws.Break) string {
+	if b.Found() {
+		in := partLabel(b.Finding.Part)
+		if b.Finding.Part == facts.Repository() {
+			in = "in no file of this commit"
+		}
+		return fmt.Sprintf("%s: %s %s", in, short(b.Finding.Checker), short(b.Finding.Rule))
+	}
+	return short(b.Link.From.Label()) + " -> " + short(b.Link.To.Label())
 }
 
 // toothlessText says why a law guards nothing.
@@ -176,6 +216,5 @@ func toothlessText(p laws.Proof) string {
 	if len(p.Missed) == 0 {
 		return "  note: no import of this code could break it, so it guards nothing"
 	}
-	l := p.Missed[0]
-	return fmt.Sprintf("  note: it did not notice %s -> %s, tried on paper", short(l.From.Label()), short(l.To.Label()))
+	return fmt.Sprintf("  note: it did not notice %s, tried on paper", breakText(p.Missed[0]))
 }
