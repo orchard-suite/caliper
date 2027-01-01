@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.22](https://github.com/orchard-suite/caliper/compare/v0.0.21...v0.0.22) (2027-01-01)
+
+### Features
+
+* **caliper:** keep what linters and scanners found ([b9187b8](https://github.com/orchard-suite/caliper/commit/b9187b82af6ed2faa95e6d41679ab33d332227aa))
+
 ## [0.0.21](https://github.com/orchard-suite/caliper/compare/v0.0.20...v0.0.21) (2026-12-30)
 
 ### Features
