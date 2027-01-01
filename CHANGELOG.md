@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.29](https://github.com/orchard-suite/caliper/compare/v0.0.28...v0.0.29) (2027-01-01)
+
+### Features
+
+* **caliper:** prove a scanner rule on a fixed security flaw ([2245b19](https://github.com/orchard-suite/caliper/commit/2245b196f9b9b240ead717a2cc7babe74400210d))
+
 ## [0.0.28](https://github.com/orchard-suite/caliper/compare/v0.0.27...v0.0.28) (2027-01-01)
 
 ### Features
