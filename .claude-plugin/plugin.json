@@ -1,7 +1,7 @@
 {
   "name": "caliper",
   "description": "Says how a repository's code depends on itself: what uses a part, what a change to it can reach, and where change piles up. Reviews a system for security flaws and proves each one. Agent tools and the program behind them, with nothing else to install.",
-  "version": "0.0.27",
+  "version": "0.0.28",
   "author": { "name": "The Orchard authors" },
   "homepage": "https://github.com/orchard-suite/caliper",
   "repository": "https://github.com/orchard-suite/caliper",
