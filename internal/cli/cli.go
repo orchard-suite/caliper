@@ -88,6 +88,7 @@ func commands() []command {
 		{name: "laws", summary: "show the repository's own laws, and what breaks each", run: runLaws},
 		{name: "checkers", summary: "name the free linters and scanners that fit, and how to add them", run: runCheckers},
 		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
+		{name: "push", summary: "send HEAD's numbers and laws to an Orrery catalog, after a landing", run: runPush},
 		{name: "hook", summary: "answer an agent's runtime after an edit: which laws it broke, and the fix", run: runHook},
 		{name: "mcp", summary: "serve the agent tools on standard input and output (MCP)", run: runMCP},
 		{name: "help", aliases: []string{"-h", "--help"}, summary: "print this help", run: runHelp},

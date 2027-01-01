@@ -1,0 +1,50 @@
+name: Numbers
+
+# Sends the numbers of what landed to the Orrery catalog of an estate that
+# reads this repository. It is a run of its own beside the release, and no
+# part of it: nothing waits for it, so it can fail no landing. A fork, or an
+# estate with no catalog, sets no ORRERY_URL, and then it sends nothing.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One push at a time, and only the newest waits: each sends all there is.
+concurrency:
+  group: numbers
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # A secret, so the log of a public repository never shows the address.
+      ORRERY_URL: ${{ secrets.ORRERY_URL }}
+    steps:
+      - if: env.ORRERY_URL == ''
+        run: echo "::notice::ORRERY_URL is not set, so no catalog gets this landing's numbers."
+      - if: env.ORRERY_URL != ''
+        uses: actions/checkout@v6
+        with:
+          # The newest of main, so a run that is late or run again never sends
+          # an older set of laws.
+          ref: main
+          # The numbers are read from all of history.
+          fetch-depth: 0
+      # What a landing kept, where any did: a pattern that matches no ref is no
+      # failure, as a name would be.
+      - if: env.ORRERY_URL != ''
+        run: git fetch origin 'refs/notes/caliper*:refs/notes/caliper*'
+      - if: env.ORRERY_URL != ''
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - if: env.ORRERY_URL != ''
+        run: go run ./cmd/caliper push
+        env:
+          ORRERY_TOKEN: ${{ secrets.ORRERY_TOKEN }}

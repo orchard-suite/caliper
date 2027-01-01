@@ -31,3 +31,12 @@ func Modules(m *facts.Map) map[facts.ID]facts.ID {
 	}
 	return modules
 }
+
+// Label names a module to a person. A directory ends with a slash, so it is
+// never taken for a package.
+func Label(id facts.ID) string {
+	if id.Toolchain() == Directory {
+		return id.Label() + "/"
+	}
+	return id.Label()
+}

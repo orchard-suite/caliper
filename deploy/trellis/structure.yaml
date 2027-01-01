@@ -1,0 +1,98 @@
+# How Trellis reads the numbers `caliper push` sends to an Orrery catalog.
+# An estate takes it with `include:` on its `orrery` source, after `standard`:
+#
+#   include: [standard, caliper/structure.yaml]
+#
+# The order matters. The last mapping writes two fields that `standard`
+# writes too, and the later one wins.
+#
+# It gives facts and no verdict. What Caliper does not know is absent here, so
+# a rule that needs it says no data, never zero.
+mappings:
+  # One subject for each law of each repository.
+  - kind: structure_law
+    blueprint: caliper_law
+    fact: law
+    links: >-
+      entity.relations.?repository.orValue([]).map(r, {"kind": "repository", "key": r.key})
+    fields:
+      law: entity.title
+      repository: entity.relations.repository[0].key
+      # The size of part the law judges. Known only where it broke at one size.
+      grain: >-
+        size(entity.fields.parts.map(p, p.grain).distinct()) == 1 ? entity.fields.parts[0].grain : null
+      result: entity.fields.?result.orValue(null)
+      breaks: entity.fields.?breaks.orValue(null)
+      # The ceiling the law allows. Absent when it has none.
+      limit: entity.fields.?limit.orValue(null)
+      over: entity.fields.?over.orValue(null)
+      says: entity.fields.?says.orValue(null)
+      source: entity.fields.?source.orValue(null)
+      fix: entity.fields.?fix.orValue(null)
+      commit: entity.fields.?commit.orValue(null)
+
+  # One subject for each package, module, or Terraform root a law broke in.
+  # `breaks` is the part's own. `result`, `limit`, and `over` are the law's.
+  - kind: structure_part
+    blueprint: caliper_law
+    each: entity.fields.?parts.orValue([])
+    key: entity.key + "/" + item.grain + "/" + item.part
+    title: item.part + " breaks " + entity.title
+    fact: part
+    links: >-
+      [{"kind": "structure_law", "key": entity.key}] +
+      entity.relations.?repository.orValue([]).map(r, {"kind": "repository", "key": r.key})
+    fields:
+      part: item.part
+      law: entity.title
+      repository: entity.relations.repository[0].key
+      grain: item.grain
+      breaks: item.breaks
+      result: entity.fields.?result.orValue(null)
+      limit: entity.fields.?limit.orValue(null)
+      over: entity.fields.?over.orValue(null)
+      fix: entity.fields.?fix.orValue(null)
+
+  # The structure numbers of each repository.
+  - kind: repository
+    blueprint: sw_repository
+    fact: structure
+    fields:
+      change_spread: entity.fields.?structure_change_spread.orValue(null)
+      old_breaks: entity.fields.?structure_old_breaks.orValue(null)
+      hidden_ties: entity.fields.?structure_hidden_ties.orValue(null)
+      findings: entity.fields.?findings_total.orValue(null)
+      commit: entity.fields.?structure_commit.orValue(null)
+
+  # What your checkers found joins the repository's open alerts, so the rules
+  # Trellis already holds (repo.alerts-critical, repo.alerts-high) judge it.
+  #
+  # CHOOSE HERE, on the `each` line, and nowhere else. Caliper keeps a count
+  # and no severity, so you say which checkers count as critical and which as
+  # high. Name each as "checker", or as "checker/rule" for one of its rules.
+  # Both lists are empty, so this is off. To count all that a security
+  # reviewer finds as high, and one rule of a linter as critical:
+  #
+  #   each: '[{"critical": ["acme-lint/no-eval"], "high": ["acme-security-reviewer"]}]'
+  #
+  # Name a rule in one list only, or it counts in both. Leave out a checker
+  # whose findings also reach the forge's code scanning, or they count twice.
+  #
+  # Each field is the forge's two counts, as `standard` reads them, and the
+  # checkers' count on top. A checker with no finding adds nothing, not a
+  # zero, so it never hides that the forge did not say.
+  - kind: repository
+    blueprint: sw_repository
+    each: '[{"critical": [], "high": []}]'
+    key: entity.key
+    title: entity.title
+    fact: repo
+    fields:
+      alerts_critical: >-
+        sum([entity.fields.?dependabot_critical.orValue(null), entity.fields.?code_scanning_critical.orValue(null)]
+        + entity.fields.?findings_by_kind.orValue([])
+        .filter(f, f.count > 0 && (f.checker in item.critical || f.checker + "/" + f.rule in item.critical)).map(f, f.count))
+      alerts_high: >-
+        sum([entity.fields.?dependabot_high.orValue(null), entity.fields.?code_scanning_high.orValue(null)]
+        + entity.fields.?findings_by_kind.orValue([])
+        .filter(f, f.count > 0 && (f.checker in item.high || f.checker + "/" + f.rule in item.high)).map(f, f.count))

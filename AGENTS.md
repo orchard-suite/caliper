@@ -16,6 +16,8 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/graph` | The graph engine: which part uses which at one size of part, the cycles, the cheapest cut, and the layers |
 | `internal/delta` | The delta engine: every fact that is new, gone, or changed between two maps, the same for two layouts, what a change does to each law, and which parts it touched past its plan |
 | `internal/laws` | The law engine: reads the law file, and says which links break each law and which laws bind a part. It also proves each law can fail, by breaking it on paper |
+| `internal/numbers` | The numbers engine: three numbers of a repository's structure with the cheapest cut of each, its findings by kind, and how each law stands |
+| `internal/hub` | What a push to an Orrery hub holds, and the client that sends it. The only code that reaches a network |
 | `internal/sarif` | Writes what the gate found in SARIF, the standard format for findings |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
@@ -161,6 +163,13 @@ meets first:
   that reads more. Pin that call to the commit it answered for.
 - A file is followed through history in one place, `trace` in
   `internal/git`.
+- What leaves a checkout is what `hub.Push` lists: counts, laws, the parts
+  that break one, and a handful of names in the evidence and the cut. Never a
+  list of files, symbols, or links. A number nobody can know is sent as null,
+  never as 0.
+- A field is offered to the hub and written in one place, `internal/hub`, and a
+  test holds the two together. Budgets are the owner's: offer one, never write
+  one.
 - Caliper ships no rule and gives no score.
 - A command becomes an agent's tool by the `tool` words on its line in
   `commands`. The tool carries the program's name, such as `caliper_ties`,
