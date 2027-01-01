@@ -2,7 +2,7 @@
 # `make check` fails on a break. A change never edits a law to pass it: when a
 # law and the work disagree, stop and ask the repository's owner.
 parts:
-  doors: ./internal/cli
+  doors: [./internal/cli, ./internal/hub]
   readers: [./internal/read, ./internal/cache]
   languages: [./internal/terraform, ./internal/typescript]
   git: ./internal/git
@@ -13,6 +13,7 @@ parts:
     - ./internal/graph
     - ./internal/history
     - ./internal/laws
+    - ./internal/numbers
     - ./internal/sarif
     - ./internal/ties
     - ./internal/whatif

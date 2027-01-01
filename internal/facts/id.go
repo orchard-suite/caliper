@@ -71,6 +71,17 @@ func SymbolIn(filePath, name string) ID {
 // Grain answers the part's size.
 func (id ID) Grain() Grain { return id.grain }
 
+// The toolchains a Terraform unit of the repository is named in.
+const (
+	// TerraformRoot holds the folders applied on their own, each by the name
+	// the catalog gives it, such as "github/acme/infra/network". Where nothing
+	// gives a name, a root has its folder's.
+	TerraformRoot = "terraform-root"
+	// TerraformModule holds the folders others call, by path here and by
+	// address elsewhere.
+	TerraformModule = "terraform"
+)
+
 // Path answers a file's path, a unit's path in its toolchain, or a symbol's
 // name.
 func (id ID) Path() string { return id.name }

@@ -1,0 +1,229 @@
+# A report on the structure of one repository.
+#
+# `queries` are the saved queries it reads. Each is the body of one
+# `POST /v1/queries`, and the answer's `id` is what the layout must name.
+# `report` is what the action `orrery_report_new` takes. Its layout names each
+# query by its name here: put the query's id in the name's place. The README
+# has the commands that do both.
+#
+# Change `github/acme/shop` to your repository's key, here and in the home.
+queries:
+  # The repository as it stands.
+  shop:
+    title: Structure of shop
+    shared: true
+    spec:
+      sources: [{ blueprint: sw_repository, clauses: [{ field: $key, op: eq, value: github/acme/shop }] }]
+      columns:
+        - title
+        - structure_change_spread
+        - structure_change_spread_budget
+        - structure_change_spread_light
+        - structure_old_breaks
+        - structure_old_breaks_budget
+        - structure_old_breaks_light
+        - structure_hidden_ties
+        - structure_hidden_ties_budget
+        - structure_hidden_ties_light
+        - findings_total
+        - findings_evidence
+
+  # Each time a number moved in the last year, oldest first. A number worked
+  # out by Orrery has no list of changes, so these read the one Caliper sent.
+  # A trend has one point for each move, evenly spaced, and ends at the last one.
+  spread_past:
+    title: Change spread of shop over a year
+    shared: true
+    spec:
+      sources: [{ blueprint: sw_repository, clauses: [{ field: $key, op: eq, value: github/acme/shop }], changes: { fields: [structure_change_spread_read] } }]
+      columns: ["change:at", "change:to", structure_change_spread_budget]
+      view: { sort: [{ column: "change:at" }] }
+      range: { from: 365d }
+  breaks_past:
+    title: Old breaks of shop over a year
+    shared: true
+    spec:
+      sources: [{ blueprint: sw_repository, clauses: [{ field: $key, op: eq, value: github/acme/shop }], changes: { fields: [structure_old_breaks_read] } }]
+      columns: ["change:at", "change:to", structure_old_breaks_budget]
+      view: { sort: [{ column: "change:at" }] }
+      range: { from: 365d }
+  ties_past:
+    title: Hidden ties of shop over a year
+    shared: true
+    spec:
+      sources: [{ blueprint: sw_repository, clauses: [{ field: $key, op: eq, value: github/acme/shop }], changes: { fields: [structure_hidden_ties_read] } }]
+      columns: ["change:at", "change:to", structure_hidden_ties_budget]
+      view: { sort: [{ column: "change:at" }] }
+      range: { from: 365d }
+
+  # Each law with a break, the most breaks first.
+  laws:
+    title: Laws of shop with breaks
+    shared: true
+    spec:
+      sources: [{ blueprint: caliper_law, clauses: [{ field: "r:repository", op: eq, value: github/acme/shop }, { field: breaks, op: gt, value: "0" }] }]
+      columns: [title, breaks, limit, result, over, fix]
+      view: { sort: [{ column: breaks, desc: true }] }
+
+  # Every repository Caliper reads, to set this one beside.
+  repositories:
+    title: Structure of every repository
+    shared: true
+    spec:
+      sources: [{ blueprint: sw_repository, clauses: [{ field: structure_commit, op: exists, value: "" }] }]
+      columns: [title, structure_change_spread, structure_old_breaks, structure_hidden_ties, findings_total]
+
+report:
+  title: Structure of shop
+  home: sw_repository:github/acme/shop
+  layout: |
+    ---
+    data:
+      shop: { query: shop }
+      spread_past: { query: spread_past }
+      breaks_past: { query: breaks_past }
+      ties_past: { query: ties_past }
+      laws: { query: laws }
+      repositories: { query: repositories }
+    ---
+
+    # Structure of shop
+
+    ```stats
+    data: shop
+    items:
+      - { name: change_spread, title: Change spread, of: first, column: structure_change_spread, decimals: 2, also: { column: structure_change_spread_budget }, note: structure_change_spread_light, better: down, spark: editions, lead: true }
+      - { name: old_breaks, title: Old breaks, of: first, column: structure_old_breaks, also: { column: structure_old_breaks_budget }, note: structure_old_breaks_light, better: down, spark: editions }
+      - { name: hidden_ties, title: Hidden ties, of: first, column: structure_hidden_ties, also: { column: structure_hidden_ties_budget }, note: structure_hidden_ties_light, better: down, spark: editions }
+      - { name: laws_with_breaks, title: Laws with breaks, data: laws, of: count, better: down, spark: editions }
+      - { name: findings, title: Findings, of: first, column: findings_total, better: down, spark: editions }
+    ```
+
+    The number after the slash is the budget.
+
+    ## Over a year
+
+    ```chart
+    type: trend
+    title: Change spread, in modules a typical change touches
+    data: spread_past
+    x: "change:at"
+    y: ["change:to"]
+    axes: full
+    lines: [{ y: { column: structure_change_spread_budget, of: last }, label: Budget }]
+    ```
+
+    ```chart
+    type: trend
+    title: Old breaks
+    data: breaks_past
+    x: "change:at"
+    y: ["change:to"]
+    axes: full
+    lines: [{ y: { column: structure_old_breaks_budget, of: last }, label: Budget }]
+    ```
+
+    ```chart
+    type: trend
+    title: Hidden ties
+    data: ties_past
+    x: "change:at"
+    y: ["change:to"]
+    axes: full
+    lines: [{ y: { column: structure_hidden_ties_budget, of: last }, label: Budget }]
+    ```
+
+    ## Laws with breaks
+
+    ```chart
+    type: bars
+    title: Breaks beside the ceiling
+    data: laws
+    x: title
+    y: [breaks, limit]
+    stack: false
+    colors: [series, plain]
+    ```
+
+    ```chart
+    type: delta
+    title: Breaks since the last edition
+    data: laws
+    x: title
+    y: breaks
+    ```
+
+    ```table
+    data: laws
+    title: How to end them
+    columns: [title, breaks, limit, result, fix]
+    limit: 10
+    wrap: [fix]
+    ```
+
+    ## Beside the other repositories
+
+    ```chart
+    type: bars
+    title: Change spread
+    data: repositories
+    x: title
+    y: structure_change_spread
+    ```
+
+    ```chart
+    type: delta
+    title: Change spread since the last edition
+    data: repositories
+    x: title
+    y: structure_change_spread
+    ```
+
+    ```chart
+    type: bars
+    title: Old breaks
+    data: repositories
+    x: title
+    y: structure_old_breaks
+    ```
+
+    ```chart
+    type: delta
+    title: Old breaks since the last edition
+    data: repositories
+    x: title
+    y: structure_old_breaks
+    ```
+
+    ```chart
+    type: bars
+    title: Hidden ties
+    data: repositories
+    x: title
+    y: structure_hidden_ties
+    ```
+
+    ```chart
+    type: delta
+    title: Hidden ties since the last edition
+    data: repositories
+    x: title
+    y: structure_hidden_ties
+    ```
+
+    ## Findings of the repository's own checkers
+
+    ```chart
+    type: bars
+    title: Findings by repository
+    data: repositories
+    x: title
+    y: findings_total
+    ```
+
+    ```table
+    data: shop
+    title: Findings by kind
+    columns: [findings_total, findings_evidence]
+    wrap: [findings_evidence]
+    ```

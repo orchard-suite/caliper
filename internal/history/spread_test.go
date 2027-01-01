@@ -3,6 +3,7 @@ package history
 import (
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -103,5 +104,24 @@ func TestOnlyTheNewestChangesCount(t *testing.T) {
 func TestNoChangeHasNoSpread(t *testing.T) {
 	if s, held := SpreadOf(changed(t)); held {
 		t.Errorf("spread = %+v of no change", s)
+	}
+}
+
+// A mass change says nothing of which modules belong together.
+func TestSpreadPairsAreTheModulesThatChangeTogether(t *testing.T) {
+	var mass []string
+	for i := range massFiles + 1 {
+		mass = append(mass, fmt.Sprintf("m%03d/a", i))
+	}
+	got := SpreadPairs(changed(t, mass,
+		[]string{"app/a", "store/a", "store/b"},
+		[]string{"app/b", "store/a"},
+		[]string{"app/a", "web/a"},
+		[]string{"web/a"},
+	))
+	dir := func(name string) facts.ID { return facts.Unit(Directory, name) }
+	want := []ModulePair{{dir("app"), dir("store"), 2}, {dir("app"), dir("web"), 1}}
+	if !slices.Equal(got, want) {
+		t.Errorf("the pairs are %v, want %v", got, want)
 	}
 }

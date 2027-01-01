@@ -1,7 +1,8 @@
 # What this repository builds, for the Orrery of an estate that reads it.
 # Muster reads this file with the repository and writes the service, its
 # domains, and its features. Caliper is a command line program: it runs on a
-# checkout, serves nothing, and calls no API.
+# checkout and serves nothing. It calls one API: caliper push sends a
+# repository's numbers to an Orrery.
 service: github/orchard-suite/caliper
 program: caliper
 fields:
@@ -201,6 +202,16 @@ features:
   doc: caliper/domains-and-features#first-run
   surfaces:
     commands: [caliper checkers]
+# A pipeline runs the command after a landing. What it sends shows in the
+# catalog, on the repository and on each of its laws.
+- id: catalog-push
+  title: Numbers in the catalog
+  domain: publishing
+  status: released
+  since: 0.0.25
+  doc: caliper/domains-and-features#catalog-push
+  surfaces:
+    commands: [caliper push]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help

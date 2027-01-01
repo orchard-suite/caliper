@@ -41,14 +41,8 @@ func runHot(c *call) int {
 	return exitOK
 }
 
-// moduleLabel names a module to a person. A directory ends with a slash, so
-// it is never taken for a package.
-func moduleLabel(id facts.ID) string {
-	if id.Toolchain() == history.Directory {
-		return id.Label() + "/"
-	}
-	return id.Label()
-}
+// moduleLabel names a module to a person.
+func moduleLabel(id facts.ID) string { return history.Label(id) }
 
 // align lines up the columns of a table: each to the right, and the last,
 // which is words, to the left.

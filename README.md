@@ -48,6 +48,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper checkers` | Names the free linters and scanners that fit a repository, and how to add them |
 | `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
+| `caliper push` | Sends HEAD's numbers and laws to an Orrery catalog, after a landing |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
 | `caliper version` | Prints the version |
@@ -293,8 +294,8 @@ CALIPER_FINDINGS=out caliper shape --since main --level file
   is edited. Any other commit has the findings kept with its landing.
 - It runs no checker. A file that does not read, or a checker that says its own
   run failed, stops the command, since old findings would look mended. Only
-  `caliper shape --since`, `caliper checkers`, and `caliper keep` read findings,
-  and `caliper gate`, `caliper laws`, and `caliper check` where a law
+  `caliper shape --since`, `caliper checkers`, `caliper keep`, and `caliper push`
+  read findings, and `caliper gate`, `caliper laws`, and `caliper check` where a law
   [holds what a checker finds](#hold-what-a-checker-finds).
 
 On a [first run](#first-run), Caliper names free checkers to start with.
@@ -620,6 +621,100 @@ caliper plan --for SHOP-12 > more.txt
 - It is agreed to for one change. A plan that already landed names nothing
   for another change that carries it.
 - A change with no plan is held to none, and the gate says so.
+
+## Push the numbers to the catalog
+
+`caliper push` sends a few numbers of HEAD to an Orrery hub, the catalog of
+what an estate runs. Run it after each landing, and the catalog shows where a
+repository's structure stands and which way it moves.
+
+```sh
+export ORRERY_URL=https://orrery-ingest.example.com
+export ORRERY_TOKEN=...
+caliper push            # send them
+caliper push --print    # print what would be sent, as JSON, and send nothing
+```
+
+`ORRERY_URL` is the address the hub's machines push to. `ORRERY_TOKEN` is the
+token of a source there that may write `sw_repository` and `caliper_law`.
+Caliper keeps neither. It writes to a repository the hub already has, by its
+forge and path in `origin`, such as `github/acme/shop`, and never makes one.
+
+Keep the address as a secret of the pipeline too, or the log of a public
+repository shows it.
+
+Run it in a job of its own, beside the path a change lands by. Then no landing
+waits for it, and none fails with it. In GitHub Actions:
+
+```yaml
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: numbers
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      # Where landings keep links or findings (caliper keep). Else leave it out.
+      - run: git fetch origin refs/notes/caliper:refs/notes/caliper
+      - run: caliper push
+        env:
+          ORRERY_URL: ${{ secrets.ORRERY_URL }}
+          ORRERY_TOKEN: ${{ secrets.ORRERY_TOKEN }}
+```
+
+What it sends of the repository:
+
+| Field | Says |
+| --- | --- |
+| `structure_change_spread` | How many modules a typical change touches |
+| `structure_old_breaks` | How many breaks of its laws about structure stand. What a law holds of a checker counts below |
+| `structure_hidden_ties` | How many pairs of files often change together with no link |
+| `findings_total`, `findings_by_kind` | What its checkers found: a count for each checker and rule. `findings_evidence` says the most met in words |
+| `structure_commit` | The commit they were read from |
+
+- Each of the first three comes with `_evidence`, the few worst of what it is
+  made of, and `_cut`, the cheapest way known to lower it. Where that way is
+  not proven the cheapest, the words say so.
+- The hub keeps two years of each number, and draws a year of it by week in
+  `_trend`. It keeps a past only for what it works out itself, so Caliper
+  writes each number to a field that ends in `_read`, and the hub works out
+  the number from it.
+- A number that cannot be known is sent as unknown, never as 0. So are the old
+  breaks of a repository with no laws, and the findings of one where no checker
+  is known to have run.
+- Each law goes as a `caliper_law` of its own: what it says, where it comes
+  from, its fix, its ceiling, how many breaks it has, and the packages,
+  modules, or Terraform roots that break it. What a checker found in no file
+  counts on the repository. A law nobody could judge has no number. A law taken out of the law file
+  goes missing from the catalog.
+
+It never sends the map: no code, no list of files, symbols, or links, no
+author, and none of a checker's words. The evidence and the cut name at most
+five things each. Those may be files, and so may be seen by whoever reads the
+repository's entry in the catalog.
+
+- To set a budget, fill in `structure_hidden_ties_budget` on the repository's
+  page in the catalog, and the same for the other two. It is the most the
+  number should be. Then `structure_hidden_ties_light` says if it is on track.
+  The budget is the owner's: Caliper never writes one, and gives no verdict.
+- Each number is sent as of its commit's own time, so a push that runs late
+  overwrites no newer number. The list of laws has no such guard: a late push
+  of an older commit can bring a law back until the next one. So check out the
+  branch and not the commit, as above.
+- It reads all of history, and refuses a clone that is cut off.
+- It waits and asks again when the hub is busy or down, for up to five minutes.
+  When the hub refuses something, it says what and exits 1, and the laws the
+  hub had all stay.
+- Where the estate keeps its `sw_repository` in git, the hub takes no fields
+  from a push. Add the ones `--print` lists there.
 
 ## What it holds to
 

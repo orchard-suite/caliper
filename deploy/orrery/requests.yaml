@@ -1,0 +1,154 @@
+# Opens a request when a structure number of a repository goes past its budget.
+#
+# This is an Orrery catalog file: one action for each of the three numbers.
+# Orrery judges the number, and its event `orrery.light.moved` starts the
+# action. The action files one request in a Vantage hub and is done.
+#
+# One crossing files one request. Its `ref` and its Idempotency-Key are the
+# event's id, so an event sent twice, or a try made again, files nothing new.
+# A later crossing is a new event, and files a new request.
+#
+# Before you use it, change these to your own, in all three actions:
+#   as                  the person each request is asked for. They sign in to
+#                       this Orrery, and may see the repository.
+#   grants.values       the same address, so nobody else starts the action
+#   url                 your Vantage hub
+#   kind                your space's kind of request, as <space>/<document>
+# Then save the secret `vantage_requests` in Orrery: an automation token of
+# Vantage that may write in that space, sent only to your hub's address.
+actions:
+  - id: caliper_request_change_spread
+    title: Request a smaller change spread
+    description: Opens a request when a repository's change spread, the modules one change touches, goes past its budget. An event starts it.
+    icon: git
+    group: Structure
+    form: false
+    access: { grants: [{ values: [ada@example.com] }] }
+    on:
+      - event: orrery.light.moved
+        where: { blueprint: sw_repository, number: structure_change_spread, to: off_track }
+        as: ada@example.com
+    inputs:
+      event: { type: string, title: Event, required: true }
+      key: { type: string, title: Repository key, required: true }
+      title: { type: string, title: Repository, required: true }
+      value: { type: number, title: Value, required: true }
+      max: { type: number, title: Budget, required: true }
+      shown: { type: number, title: Value as shown, value: "round(value, 2)" }
+      structure_change_spread_evidence: { type: markdown, title: Evidence, default: Caliper sent none. }
+      structure_change_spread_cut: { type: markdown, title: Cheapest cut, default: Caliper knows none. }
+    retry: { tries: 3, backoff: 1m }
+    backend:
+      type: webhook
+      url: https://vantage.example.com/api/v1/items
+      method: PUT
+      secretRef: vantage_requests
+      headers: { idempotency-key: "caliper-{{ inputs.event }}" }
+      finish: answer
+      timeout: 1m
+      body:
+        kind: acme/requests
+        ref: "caliper-{{ inputs.event }}"
+        title: "Bring change spread in {{ inputs.title }} from {{ inputs.shown }} to {{ inputs.max }} modules"
+        body: |
+          A typical change to `{{ inputs.key }}` now touches {{ inputs.shown }} modules. Its budget is {{ inputs.max }}.
+
+          ## What the number is made of
+
+          {{ inputs.structure_change_spread_evidence }}
+
+          ## The cheapest cut
+
+          {{ inputs.structure_change_spread_cut }}
+
+          Caliper measured it, and [Orrery judged it]({{ run.url }}).
+
+  - id: caliper_request_old_breaks
+    title: Request fewer old breaks
+    description: Opens a request when the breaks that stand in a repository under its laws' ceilings go past their budget. An event starts it.
+    icon: git
+    group: Structure
+    form: false
+    access: { grants: [{ values: [ada@example.com] }] }
+    on:
+      - event: orrery.light.moved
+        where: { blueprint: sw_repository, number: structure_old_breaks, to: off_track }
+        as: ada@example.com
+    inputs:
+      event: { type: string, title: Event, required: true }
+      key: { type: string, title: Repository key, required: true }
+      title: { type: string, title: Repository, required: true }
+      value: { type: number, title: Value, required: true }
+      max: { type: number, title: Budget, required: true }
+      structure_old_breaks_evidence: { type: markdown, title: Evidence, default: Caliper sent none. }
+      structure_old_breaks_cut: { type: markdown, title: Cheapest cut, default: Caliper knows none. }
+    retry: { tries: 3, backoff: 1m }
+    backend:
+      type: webhook
+      url: https://vantage.example.com/api/v1/items
+      method: PUT
+      secretRef: vantage_requests
+      headers: { idempotency-key: "caliper-{{ inputs.event }}" }
+      finish: answer
+      timeout: 1m
+      body:
+        kind: acme/requests
+        ref: "caliper-{{ inputs.event }}"
+        title: "Bring old breaks in {{ inputs.title }} from {{ inputs.value }} to {{ inputs.max }}"
+        body: |
+          {{ inputs.value }} breaks of the structure laws stand in `{{ inputs.key }}`. Their budget is {{ inputs.max }}.
+
+          ## What the number is made of
+
+          {{ inputs.structure_old_breaks_evidence }}
+
+          ## The cheapest cut
+
+          {{ inputs.structure_old_breaks_cut }}
+
+          Caliper measured it, and [Orrery judged it]({{ run.url }}).
+
+  - id: caliper_request_hidden_ties
+    title: Request fewer hidden ties
+    description: Opens a request when a repository's hidden ties, the pairs of files that often change together with no link between them, go past their budget. An event starts it.
+    icon: git
+    group: Structure
+    form: false
+    access: { grants: [{ values: [ada@example.com] }] }
+    on:
+      - event: orrery.light.moved
+        where: { blueprint: sw_repository, number: structure_hidden_ties, to: off_track }
+        as: ada@example.com
+    inputs:
+      event: { type: string, title: Event, required: true }
+      key: { type: string, title: Repository key, required: true }
+      title: { type: string, title: Repository, required: true }
+      value: { type: number, title: Value, required: true }
+      max: { type: number, title: Budget, required: true }
+      structure_hidden_ties_evidence: { type: markdown, title: Evidence, default: Caliper sent none. }
+      structure_hidden_ties_cut: { type: markdown, title: Cheapest cut, default: Caliper knows none. }
+    retry: { tries: 3, backoff: 1m }
+    backend:
+      type: webhook
+      url: https://vantage.example.com/api/v1/items
+      method: PUT
+      secretRef: vantage_requests
+      headers: { idempotency-key: "caliper-{{ inputs.event }}" }
+      finish: answer
+      timeout: 1m
+      body:
+        kind: acme/requests
+        ref: "caliper-{{ inputs.event }}"
+        title: "Bring hidden ties in {{ inputs.title }} from {{ inputs.value }} to {{ inputs.max }}"
+        body: |
+          {{ inputs.value }} pairs of files in `{{ inputs.key }}` often change together with no link between them. Their budget is {{ inputs.max }}.
+
+          ## What the number is made of
+
+          {{ inputs.structure_hidden_ties_evidence }}
+
+          ## The cheapest cut
+
+          {{ inputs.structure_hidden_ties_cut }}
+
+          Caliper measured it, and [Orrery judged it]({{ run.url }}).

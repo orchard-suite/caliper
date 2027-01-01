@@ -12,8 +12,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Repo is one git repository, read through any of its worktrees.
@@ -92,6 +94,19 @@ func (r *Repo) Commit(ctx context.Context, rev string) (string, error) {
 	id := strings.TrimSpace(string(out))
 	r.told.know(id)
 	return id, nil
+}
+
+// When is the time a commit was committed, which a rebase or a landing moves.
+func (r *Repo) When(ctx context.Context, commit string) (time.Time, error) {
+	out, err := r.git(ctx, nil, "rev-list", "--no-commit-header", "--max-count=1", "--format=%ct", "--end-of-options", commit)
+	if err != nil {
+		return time.Time{}, err
+	}
+	seconds, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("git: rev-list wrote %q as a time", out)
+	}
+	return time.Unix(seconds, 0).UTC(), nil
 }
 
 // Files are the paths of a commit's files. A symbolic link and a submodule

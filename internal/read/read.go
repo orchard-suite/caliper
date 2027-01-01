@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/orchard-suite/caliper/internal/cache"
 	"github.com/orchard-suite/caliper/internal/facts"
@@ -79,6 +80,11 @@ func CacheDir(repo *git.Repo) string { return filepath.Join(repo.CommonDir(), "c
 // Commit answers the full id of the commit a revision names.
 func (c *Checkout) Commit(ctx context.Context, rev string) (string, error) {
 	return c.repo.Commit(ctx, rev)
+}
+
+// When answers the time of a commit, which git keeps to the second.
+func (c *Checkout) When(ctx context.Context, commit string) (time.Time, error) {
+	return c.repo.When(ctx, commit)
 }
 
 // Guarded answers the same checkout, for a judge: it refuses a map kept with

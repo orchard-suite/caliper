@@ -12,13 +12,8 @@ import (
 
 // The toolchains a Terraform unit is named in.
 const (
-	// TerraformRoot holds the folders applied on their own, each by the name
-	// the catalog gives it, such as "github/acme/infra/network". Where nothing
-	// gives a name, a root has its folder's.
-	TerraformRoot = "terraform-root"
-	// TerraformModule holds the folders others call, by path here and by
-	// address elsewhere.
-	TerraformModule = "terraform"
+	TerraformRoot   = facts.TerraformRoot
+	TerraformModule = facts.TerraformModule
 	// TerraformProvider holds the providers the code requires.
 	TerraformProvider = "terraform-provider"
 	// TerraformState holds states the code reads and no root here keeps.
@@ -77,6 +72,10 @@ func draftTerraform(ctx context.Context, from *Source, commit, file, name string
 	}
 	return b.m, b.err
 }
+
+// Key is the repository's name in the catalog, such as "github/acme/shop",
+// and nothing when the clone is from no forge the catalog reads.
+func (c *Checkout) Key(ctx context.Context) (string, error) { return repositoryKey(ctx, c.source()) }
 
 // repositoryKey is the repository's name in the catalog. The commit does not
 // hold it, since a repository does not know where it is hosted.
