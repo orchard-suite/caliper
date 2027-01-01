@@ -113,6 +113,26 @@ func (r *Repo) Top(ctx context.Context) (string, bool, error) {
 	return top, err == nil, err
 }
 
+// Worktrees are the tops of the repository's worktrees that are checked out
+// at a commit, edits or none.
+func (r *Repo) Worktrees(ctx context.Context, commit string) ([]string, error) {
+	out, err := r.git(ctx, nil, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, err
+	}
+	var tops []string
+	top := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if at, is := strings.CutPrefix(line, "worktree "); is {
+			top = at
+		} else if line == "HEAD "+commit {
+			tops = append(tops, top)
+		}
+	}
+	return tops, nil
+}
+
 // beside answers the same repository with an index and new objects of its
 // own in a directory. It reads the repository's objects, and adds none.
 func (r *Repo) beside(dir string) (*Repo, error) {

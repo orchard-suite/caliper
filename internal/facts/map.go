@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Map holds the facts about one repository at one commit. A reader fills
@@ -201,6 +202,19 @@ func (m *Map) Tests() map[ID]bool {
 		}
 	}
 	return tests
+}
+
+// Ran are the checkers that looked at the repository, in the order of their
+// names. What any other one would find is not known.
+func (m *Map) Ran() []string {
+	var out []string
+	for _, f := range m.measures {
+		if name, ran := strings.CutPrefix(f.Kind, KindRan); ran && f.Part == Repository() {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Findings are every finding.

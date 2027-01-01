@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 
@@ -30,6 +29,9 @@ type target struct {
 	// can be large, and one that does not read stops the command, so only such
 	// an answer waits for it.
 	findings bool
+	// onto is the commit a change lands on, for the gate alone: the one that
+	// ontoVar speaks for.
+	onto string
 }
 
 // newTarget answers a command's flags with the shared ones on them.
@@ -105,6 +107,10 @@ const plansVar = "CALIPER_PLANS"
 // findingsVar names the variable that says which file or folder holds the
 // SARIF the repository's own checkers left.
 const findingsVar = "CALIPER_FINDINGS"
+
+// ontoVar names the variable that says which file or folder holds the SARIF
+// the same checkers left on the tree a change lands on.
+const ontoVar = "CALIPER_FINDINGS_ONTO"
 
 // read answers the map of what was asked for: its code, in every language
 // Caliper reads, and the facts of the readers named.
@@ -187,18 +193,42 @@ func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (
 	if err != nil {
 		return nil, err
 	}
-	if err := c.Plans(t.call.ctx, m, commit, os.Getenv(plansVar)); err != nil {
+	if err := c.Plans(t.call.ctx, m, commit, t.call.getenv(plansVar)); err != nil {
 		return nil, fmt.Errorf("the plans reader: %w", err)
 	}
-	if t.findings {
-		if err := c.Findings(t.call.ctx, m, commit, os.Getenv(findingsVar)); err != nil {
+	if there := t.call.getenv(ontoVar); t.findings && there != "" && commit == t.onto {
+		if err := c.FindingsThere(t.call.ctx, m, commit, there); err != nil {
+			return nil, fmt.Errorf("the findings reader: %s: %w", ontoVar, err)
+		}
+	} else if t.findings {
+		if err := c.Findings(t.call.ctx, m, commit, t.call.getenv(findingsVar)); err != nil {
 			return nil, fmt.Errorf("the findings reader: %w", err)
 		}
 	}
-	if err := read.RootOrder(m, os.Getenv(rootsVar)); err != nil {
+	if err := read.RootOrder(m, t.call.getenv(rootsVar)); err != nil {
 		return nil, fmt.Errorf("%s: %w", rootsVar, err)
 	}
 	return m, nil
+}
+
+// checked says the findings brought are of what was read, and not of another
+// tree. Only then can they tell what the checkers find in it.
+func (t *target) checked(c *read.Checkout) (bool, error) {
+	if t.call.getenv(findingsVar) == "" {
+		return false, nil
+	}
+	if t.at != "" {
+		// A checker reads the files as they lie there, so with edits it never
+		// saw HEAD.
+		now, err := c.Working(t.call.ctx)
+		if err != nil {
+			return false, err
+		}
+		if err := now.Close(); err != nil || now.Edited {
+			return false, err
+		}
+	}
+	return c.Now(t.call.ctx, t.commit)
 }
 
 // name says what was read, in a few words. A working tree with edits goes by

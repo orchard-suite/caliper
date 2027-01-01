@@ -129,6 +129,9 @@ caliper check --at 1a2b3c4     # one commit
   where a law forbids what it uses breaks that law anew.
 - The change is judged by the laws as they now stand. When it edits them, the
   answer says so.
+- A law that [holds what a checker finds](#hold-what-a-checker-finds) is judged
+  only when `CALIPER_FINDINGS` names what it found in this tree. Without it,
+  the answer says the gate judges that law.
 - It gates nothing: a broken law is an answer, and exits 0.
 
 `caliper check <part> --uses <name>` tries an import on paper, before anyone
@@ -289,7 +292,9 @@ CALIPER_FINDINGS=out caliper shape --since main --level file
   is edited. Any other commit has the findings kept with its landing.
 - It runs no checker. A file that does not read, or a checker that says its own
   run failed, stops the command, since old findings would look mended. Only
-  `caliper shape --since` and `caliper keep` read findings.
+  `caliper shape --since` and `caliper keep` read findings, and `caliper gate`,
+  `caliper laws`, and `caliper check` where a law
+  [holds what a checker finds](#hold-what-a-checker-finds).
 
 Git cannot give those links and findings again, so a landing keeps them.
 `caliper keep` prints the text of a git note for HEAD: the links in
@@ -338,7 +343,8 @@ from the release that ships it.
 
 ## Write a law
 
-A structure law says which part of the code may use which. A repository
+A structure law says which part of the code may use which. One more kind of
+law [holds what a checker finds](#hold-what-a-checker-finds). A repository
 keeps its laws in `laws/caliper.yaml`, in a folder only its owners change. A
 law is data: the parts it names, what it means, where it comes from, and how
 to fix a break.
@@ -393,6 +399,7 @@ parts to one rule:
 | `part` and `used-only-by` | Only the rule's parts, and the part itself, use it |
 | `layers` | The parts in order, the top first. A part may use its own layer and any below, and never one above. A layer may be a list |
 | `no-cycles` | No module of the parts uses itself through others of them |
+| `nothing-new-from` | The linters and scanners it names find nothing new, anywhere in the repository. It takes no part |
 
 Several names in `part` are one part, and may use each other.
 
@@ -410,7 +417,40 @@ A break is one link: this file uses that package. A link a test makes breaks
 no law, since a test may reach what the code it tests may not.
 
 A law for code that breaks it already may name a `ceiling`, the most breaks
-it may have. See the next section.
+it may have. See [Gate a change](#gate-a-change).
+
+### Hold what a checker finds
+
+One kind of law covers every linter and scanner that writes SARIF: for data
+flow, known weaknesses in dependencies, secrets, misconfigured
+infrastructure, or style. What it found before is held, and a new finding
+stops the change.
+
+```yaml
+laws:
+  - name: nothing-new-from-scanners
+    says: A change adds nothing our scanners flag.
+    from: { decision: "ADR-20, scan every change" }
+    nothing-new-from: [Opengrep, gitleaks]
+    fix: Mend what the scanner names, in the change that adds it.
+    ceiling: 40
+```
+
+- A checker goes by the name it gives itself in its file, at
+  `runs[].tool.driver.name`. When none of that name ran, the gate lists the
+  ones that did.
+- A break is one time a rule was met in one file. A third in a file that had
+  two is new. One that moves to another file is new there. Lines that shift
+  and a file that is renamed make none. No name holds a line, so a change that
+  mends one finding and adds another of the same rule in the same file reads
+  as no change.
+- A finding in a test counts, unlike a link a test makes.
+- A checker with no findings file is never taken for one that found nothing:
+  the law reads `not judged in full`, and the gate does not pass.
+- No law may name a checker whose first word is Caliper. What the gate writes,
+  and what Caliper's AI reviewer finds, stop no change.
+
+The next section says how the gate judges it.
 
 ## Gate a change
 
@@ -449,6 +489,67 @@ caliper gate --sarif dist/caliper.sarif    # and write what it found
   `new`, `unchanged`, or `absent` since. An `error` stops the change.
 - It needs the history back to that commit. In GitHub Actions, check out with
   `fetch-depth: 0`.
+
+When a law [holds what a checker finds](#hold-what-a-checker-finds), run the
+checkers on the change first. The gate runs none itself:
+
+```sh
+out=$(mktemp -d)
+opengrep scan --enable-interfile --config rules --sarif-output "$out/flow.sarif" .
+gitleaks dir . --report-format sarif --report-path "$out/secrets.sarif" --exit-code 0
+CALIPER_FINDINGS=$out caliper gate
+```
+
+Write the files outside the tree: a scanner of secrets reads every file there,
+and may flag its own last report. Let each checker exit 0 on what it finds,
+since the gate is what judges it. What is old comes from one of two places:
+
+- **The findings kept with the last landing.** Set `CALIPER_FINDINGS` where
+  `caliper keep` runs too, and each landing keeps its own.
+- **The same checkers, run on the tree the change lands on.** Name what they
+  wrote in `CALIPER_FINDINGS_ONTO`. It wins over what was kept, and it needs
+  no notes. It costs a second run, and it is exact: a scanner that learned of
+  a weakness last night finds it in both trees, so no change is blamed for it.
+
+```sh
+onto=$(mktemp -d) tree=$(mktemp -d)/tree
+base=$(git merge-base origin/main HEAD)
+[ "$base" != "$(git rev-parse HEAD)" ] || base=HEAD^    # it has landed already
+git worktree add --detach "$tree" "$base"
+(cd "$tree" && opengrep scan --enable-interfile --config rules --sarif-output "$onto/flow.sarif" .)
+(cd "$tree" && gitleaks dir . --report-format sarif --report-path "$onto/secrets.sarif" --exit-code 0)
+CALIPER_FINDINGS=$out CALIPER_FINDINGS_ONTO=$onto caliper gate
+```
+
+Run each checker from the top of its tree, so its paths start there. Some write
+whole paths, so leave that worktree in place until the gate has run. Keep it
+out of the folder of findings, which is read to the bottom. The commit must be
+the one the gate's first line names, since nothing in SARIF says which it was.
+
+Run this in a clean checkout, as a pipeline does. A scanner that reads files
+git ignores finds things there that no commit holds.
+
+- The findings must be of the tree that is judged: the working tree, or HEAD
+  when nothing is edited. With none, or with a checker missing, the gate
+  exits 1.
+- The change that first names a checker in a law is its first look. All it
+  finds is held as old, the answer says how much, and a `ceiling` still counts.
+  After that, a base with no word from the checker exits 1.
+- When a new finding sits in a file the change does not touch, the answer says
+  so. The change may feed a value to the code there, or the checker may have
+  learned something new, which `CALIPER_FINDINGS_ONTO` tells apart.
+- To drop a checker, land the edit to the law first, then stop running it.
+
+What the gate cannot see:
+
+- A change that tells a checker to keep quiet, in the code, in its list of
+  ignored findings, or in its rules. Keep those files where only their owners
+  change them, as the law file is.
+- A landing that kept no findings. The last ones kept still stand, so what was
+  mended since reads as old. Run `caliper keep` on each landing, or give
+  `CALIPER_FINDINGS_ONTO`.
+- Which file a finding is in, when its path leads to none here, as from a
+  checker in a container that writes whole paths. The answer counts those.
 
 Where landings keep links or findings (`caliper keep`), the gate trusts
 a kept note only when a signer the clone allows signed it. It reads git's own

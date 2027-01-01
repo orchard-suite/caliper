@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/orchard-suite/caliper/internal/facts"
 	"github.com/orchard-suite/caliper/internal/read"
@@ -21,7 +20,7 @@ func runKeep(c *call) int {
 		return t.refuse(errors.New("a landing is kept at HEAD, so --at has no meaning here"))
 	}
 	t.at = "HEAD"
-	from := read.Brought{Plans: os.Getenv(plansVar), Findings: os.Getenv(findingsVar)}
+	from := read.Brought{Plans: c.getenv(plansVar), Findings: c.getenv(findingsVar)}
 	var text []byte
 	var now *facts.Map
 	err := t.open(func(checkout *read.Checkout) (err error) {

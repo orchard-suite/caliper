@@ -93,8 +93,9 @@ features:
   doc: caliper/domains-and-features#plans
   surfaces:
     commands: [caliper keep]
-# Plumbing: caliper shape asks it what changed since a commit, and caliper keep
-# keeps what it read with a landing. It has no door of its own.
+# Plumbing: caliper shape asks it what changed since a commit, caliper keep
+# keeps what it read with a landing, and the gate asks it where a law holds
+# what a checker finds. It has no door of its own.
 - id: findings
   title: Findings reader
   domain: readers

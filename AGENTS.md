@@ -45,14 +45,18 @@ meets first:
 - A law file is refused whole when one law in it is wrong. A name in a law
   that leads to no code is a `laws.Doubt`, never silence: a law that guards
   nothing must not read as kept.
+- One kind of rule holds every checker (`laws.NothingNew`). Never add one for a
+  tool or a kind of finding. It refuses a checker whose first word is Caliper,
+  so the AI reviewer's findings go by such a name and gate nothing.
 - A law's proof is worked out from the law and the map (`laws.File.Prove`), so
   a new law needs no test of its own. A new kind of rule needs its case in
-  `prover.links`, or every law of that kind reads as one that cannot fail.
+  `prover.breaks`, or every law of that kind reads as one that cannot fail.
 - What a name in an import leads to is its language reader's to say
   (`Reader.Draft`), for a file that may not be written yet. A test writes the
   same import for real and holds the two answers equal.
-- A break is one link, named by its law and the link's own name, so breaks
-  of two commits compare by name, in `delta.Effects` alone. It judges the
+- A break is one link, or one time a checker's rule was met in one place. It
+  is named by its law and the link's own name, or the finding's and its count
+  there, so breaks of two commits compare by name, in `delta.Effects` alone. It judges the
   older tree under the names its files had then, never the carried map: a
   file that moves into a law's reach breaks that law anew. A check on paper
   and one of a change already made both ask it.
@@ -100,6 +104,13 @@ meets first:
   (`Checkout.landed`).
 - A command that tells of findings sets `target.findings`. Any other never
   reads the file, so neither its size nor a fault in it costs the edit hook.
+  The gate, `caliper laws`, and `caliper check` of a made change set it only
+  when a law names a checker. Paper and the hook ask `File.Structure`, which
+  leaves those laws out.
+- The gate takes what a checker finds now from `CALIPER_FINDINGS` alone, never
+  from a note: a landing nobody brought findings to keeps the last ones, so a
+  note cannot say they are of its own tree. `CALIPER_FINDINGS_ONTO` speaks
+  for the commit a change lands on, for the gate alone.
 - A findings file that does not tell all is an error. A checker that ran and
   found nothing leaves `facts.KindRan`; without it, what it finds is not
   known, which is never the same as none.

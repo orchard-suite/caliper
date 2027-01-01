@@ -16,13 +16,17 @@ import (
 // after answers what an agent hears once a tool was used, as its runtime
 // asks: with an input on standard input.
 func after(t *testing.T, input map[string]any) string {
+	return afterIn(t, nil, input)
+}
+
+func afterIn(t *testing.T, env func(string) string, input map[string]any) string {
 	t.Helper()
 	sent, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	code := runHook(&call{ctx: t.Context(), verb: "hook", stdin: bytes.NewReader(sent), stdout: &stdout, stderr: &stderr})
+	code := runHook(&call{ctx: t.Context(), verb: "hook", stdin: bytes.NewReader(sent), stdout: &stdout, stderr: &stderr, env: env})
 	if code != exitOK || stderr.Len() > 0 {
 		t.Fatalf("caliper hook = %d %q", code, stderr.String())
 	}
