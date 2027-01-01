@@ -266,13 +266,15 @@ func TestThePluginBringsTheSecurityReview(t *testing.T) {
 	if words.Name != "security-review" {
 		t.Errorf("the skill is named %q", words.Name)
 	}
-	for _, when := range []string{"someone asks", "a schedule", "a change touches where requests enter"} {
+	for _, when := range []string{"someone asks", "a schedule", "a change touches where requests enter", "a security flaw was fixed"} {
 		if !strings.Contains(words.Description, when) {
 			t.Errorf("the skill does not say it is for when %s", when)
 		}
 	}
-	script, err := os.Stat(filepath.Join(repository, "skills", "security-review", "review.sh"))
-	if err != nil || runtime.GOOS != "windows" && script.Mode()&0o100 == 0 {
-		t.Errorf("the script does not run: %v", err)
+	for _, name := range []string{"review.sh", "rule.sh"} {
+		script, err := os.Stat(filepath.Join(repository, "skills", "security-review", name))
+		if err != nil || runtime.GOOS != "windows" && script.Mode()&0o100 == 0 {
+			t.Errorf("%s does not run: %v", name, err)
+		}
 	}
 }

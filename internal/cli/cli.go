@@ -87,6 +87,7 @@ func commands() []command {
 		{name: "plan", summary: "print a plan of the parts a change will touch, for someone to agree to", run: runPlan},
 		{name: "laws", summary: "show the repository's own laws, and what breaks each", run: runLaws},
 		{name: "review", summary: "show what the AI reviewer found and which parts it read, or check what it claims", run: runReview},
+		{name: "rule", summary: "prove that a scanner rule finds a security flaw that was fixed, and passes its fix", run: runRule},
 		{name: "checkers", summary: "name the free linters and scanners that fit, and how to add them", run: runCheckers},
 		{name: "keep", summary: "print what git cannot give again about HEAD, for a landing to keep", run: runKeep},
 		{name: "push", summary: "send HEAD's numbers and laws to an Orrery catalog, after a landing", run: runPush},

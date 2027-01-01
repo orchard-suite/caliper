@@ -27,7 +27,7 @@ func OfReview(r review.Record, looks []facts.Look, version string) ([]byte, erro
 	at := map[string]int{}
 	for _, state := range []review.State{review.Found, review.Unsure} {
 		for _, c := range r.Of(state) {
-			name := c.Rule()
+			name := c.Claim.Rule()
 			if _, held := at[name]; !held {
 				at[name] = len(d.Rules)
 				d.Rules = append(d.Rules, rule{ID: name, Says: message{"A security flaw of the kind " + name + "."},
@@ -62,6 +62,24 @@ func spot(file string, first, last int, says string) location {
 		l.Message = &message{says}
 	}
 	return l
+}
+
+// WithRecord puts a record in the place of the one a review holds, where
+// nothing else the review says has changed.
+func WithRecord(text []byte, r review.Record) ([]byte, error) {
+	var l map[string]any
+	if err := json.Unmarshal(text, &l); err != nil {
+		return nil, err
+	}
+	runs, _ := l["runs"].([]any)
+	for _, each := range runs {
+		one, _ := each.(map[string]any)
+		if kept, _ := one["properties"].(map[string]any); kept[recordKey] != nil {
+			kept[recordKey] = r
+			return json.MarshalIndent(l, "", "  ")
+		}
+	}
+	return nil, errors.New("it holds no review")
 }
 
 // Record reads back the record of a review that OfReview wrote.

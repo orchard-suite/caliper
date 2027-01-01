@@ -50,6 +50,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper push` | Sends HEAD's numbers and laws to an Orrery catalog, after a landing |
 | `caliper review` | Shows what the AI reviewer found, what is unsure, and which parts it read |
+| `caliper rule` | Proves that a scanner rule finds a security flaw that was fixed, and passes its fix |
 | `caliper grade` | Scores a code scanner, an AI reviewer, and both on flaws whose answers are known |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
 | `caliper help` | Lists the commands |
@@ -754,7 +755,8 @@ the day it was last read. A part nobody read says `not read`.
   changed, and changed files nobody had read, and spends nothing when there are
   none. `caliper check` says when a change makes a review due.
 - A finding stays until the code on its path changes or someone proves it wrong.
-  When the code changes, it is unsure until that file is read again.
+  When the code changes, it is unsure until that file is read again. Then it is
+  found again, or fixed.
 - The result is SARIF, under the name `caliper-reviewer`, in the clone's git
   directory. `--sarif FILE` leaves a copy. `caliper keep` keeps the counts, the
   rules, and what was read with each landing, for every clone. The words of each
@@ -763,6 +765,45 @@ the day it was last read. A part nobody read says `not read`.
 - It is a model's word, so it stops no change, and no law may name it.
 - It misses things. The [known flaws test](#score-a-checker-on-known-flaws)
   says how many, on your own code.
+
+### Turn a fixed flaw into a rule
+
+A model may not find the same flaw twice. A scanner rule finds it every time and
+costs nothing to run. So when a flaw is fixed, an agent writes a rule for the
+repository's own scanner, and Caliper proves the rule works:
+
+```sh
+caliper review                                            # each finding, with its name
+skills/security-review/rule.sh --finding CWE-89-1a2b3c4d5e6f rules/orders-query.yaml
+```
+
+The script runs the scanner with that rule alone on the commit before the fix
+and on the fix. `caliper rule` then refuses a rule unless all of these hold:
+
+- It is a file of the repository, and its text names the finding.
+- Before the fix, it finds the flaw on a line of the finding's place or path.
+- On the fix, it finds nothing in the whole repository. What it finds there is a
+  false alarm or the same flaw in another place, and would stop the change that
+  adds the rule.
+- The scanner read the code. A comment or an ignore file that hides the flaw is
+  no fix, and a file the scanner could not read is no proof.
+
+`--fix` names the commit that fixed it when that is not HEAD, and `--before` the
+one before when the fix took several. For a flaw the reviewer did not find,
+`--place store/store.go:5-9` says where it was. The scanner is Opengrep, or what
+`--scan` says. It calls no model.
+
+The proof is of one flaw, written one way. A rule may still miss the same flaw
+written otherwise, so try it on a few other ways first. Nor does the proof cover
+the wiring. For the flaw's return to fail a
+change, the repository's own scan must read the rule's folder, and a law must
+[hold what the scanner finds](#hold-what-a-checker-finds). `caliper rule` says
+when no law does. A change that takes the rule away is not stopped, so keep the
+rules where only their owners change them.
+
+`caliper review` shows the rule beside its finding, and counts what was fixed
+and has none. That proof stays in the clone that made it. The rule is a file, so
+it goes wherever the repository does.
 
 ## Score a checker on known flaws
 

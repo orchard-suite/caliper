@@ -41,6 +41,9 @@ type Span struct {
 
 // Claim is one flaw a model says is there.
 type Claim struct {
+	// Name is what the claim goes by from its first review on, whatever its code
+	// does after. A scanner rule names the finding it came from by it.
+	Name       string `json:"name,omitempty"`
 	Weaknesses []int  `json:"cwe"`
 	Says       string `json:"says"`
 	Gains      string `json:"gains"`
@@ -52,6 +55,19 @@ type Claim struct {
 
 // Rule names the kind of flaw, by the first weakness the claim goes by.
 func (c Claim) Rule() string { return fmt.Sprintf("CWE-%d", c.Weaknesses[0]) }
+
+// named answers the claim with its name. The name is worked out once, from
+// where the claim first was, and kept: what it holds is no secret.
+func (c Claim) named() Claim {
+	if c.Name == "" {
+		text := fmt.Sprintf("%s:%d-%d", c.At.File, c.At.First, c.At.Last)
+		for _, s := range c.Path {
+			text += " " + s.File + " " + s.Print
+		}
+		c.Name = c.Rule() + "-" + printOf(text)[:12]
+	}
+	return c
+}
 
 // Pass is what one conversation with a model left.
 type Pass struct {
@@ -304,6 +320,7 @@ func (c Claim) check(files Files, enters func(file string) bool) (Claim, error) 
 	case len(c.Path) == 0:
 		return c, errors.New("it has no path")
 	}
+	c.Name = "" // a model names nothing
 	c.Path = slices.Clone(c.Path)
 	for i, s := range c.Path {
 		held, err := s.hold(files)

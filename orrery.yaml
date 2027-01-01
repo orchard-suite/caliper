@@ -237,6 +237,16 @@ features:
   doc: caliper/domains-and-features#security-review
   surfaces:
     commands: [caliper review]
+# The script beside that skill runs the scanner on the two commits, and the
+# command judges what it left.
+- id: flaw-to-rule
+  title: A fixed flaw becomes a rule
+  domain: reviewer
+  status: released
+  since: 0.0.29
+  doc: caliper/domains-and-features#flaw-to-rule
+  surfaces:
+    commands: [caliper rule]
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help
