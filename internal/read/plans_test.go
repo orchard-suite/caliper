@@ -92,7 +92,7 @@ func resolved(t *testing.T, m *facts.Map) []string {
 // keep lands what Keep answers at HEAD, as whoever lands would, and answers it.
 func keep(t *testing.T, r *gittest.Repo, c *Checkout, folder string) string {
 	t.Helper()
-	text, _, err := c.Keep(context.Background(), at(t, c, "HEAD", Terraform), folder)
+	text, _, err := c.Keep(context.Background(), at(t, c, "HEAD", Terraform), Brought{Plans: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

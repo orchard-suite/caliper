@@ -38,6 +38,7 @@ func runShape(c *call) int {
 		}
 		head, rows = layout(t, look(m, grain))
 	} else {
+		t.findings = true
 		was, m, err := t.compare(*since, read.History, read.Size)
 		if err != nil {
 			return t.fail(err)

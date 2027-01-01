@@ -135,6 +135,10 @@ const (
 	// KindOrder is a Terraform root's place, from 1, in the order its company
 	// runs a change through its roots.
 	KindOrder = "order"
+	// KindRan opens the measure that says a checker looked at the repository,
+	// always as 1. The checker's name follows it. A checker that looked and
+	// found nothing is told by it from one that never ran.
+	KindRan = "ran "
 )
 
 // KindTest is the measure that says a file is a test, always as 1. Only the

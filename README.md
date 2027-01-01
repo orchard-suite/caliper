@@ -261,10 +261,42 @@ CALIPER_PLANS=/tmp/plans caliper ties apps/shop
 - A record that does not read stops the command, since the links it held
   would look gone.
 
-Git cannot give those links again, so a landing keeps them. `caliper keep`
-prints the text of a git note for HEAD: the links in `CALIPER_PLANS`, bound to
-HEAD's tree. It prints nothing when the last note still says the same, or
-when there are no records. It signs and pushes nothing, since whoever lands
+The findings reader keeps what the repository's own linters and scanners
+found, in any language. Have each checker write SARIF 2.1.0, the standard
+findings file, and name the file, or a folder of them, in `CALIPER_FINDINGS`.
+A path that is not whole starts at the top of the working tree. Keep that
+folder out of git.
+
+```sh
+golangci-lint run --output.sarif.path=out/go.sarif ./...
+gitleaks dir . --report-format sarif --report-path out/secrets.sarif
+CALIPER_FINDINGS=out caliper shape --since main --level file
+```
+
+- Each finding sits on its file, with its checker, its rule, and how many
+  times the rule was met there. Its name holds no line, so it stays the same
+  finding when lines shift or the file is renamed.
+- It keeps none of the checker's own words, so a secret a scanner quotes goes
+  nowhere.
+- A finding in no file the commit holds, such as one a build made, sits on
+  the repository. `caliper keep` says how many do. Run a checker from the top
+  of the repository, or its paths may lead to no file.
+- What the checker says passed, or was told to keep quiet about in the code,
+  is no finding. What two runs of one checker both found counts once.
+- The map says which checkers ran, so one that found nothing is told from one
+  that never ran.
+- The findings are of the working tree with its edits, or of HEAD when nothing
+  is edited. Any other commit has the findings kept with its landing.
+- It runs no checker. A file that does not read, or a checker that says its own
+  run failed, stops the command, since old findings would look mended. Only
+  `caliper shape --since` and `caliper keep` read findings.
+
+Git cannot give those links and findings again, so a landing keeps them.
+`caliper keep` prints the text of a git note for HEAD: the links in
+`CALIPER_PLANS` and the findings in `CALIPER_FINDINGS`, bound to HEAD's tree.
+When only one is named, the other stays as it was last kept. It prints
+nothing when the last note still says the same, or when neither is named. It
+signs and pushes nothing, since whoever lands
 holds the key. With release-damnit that is one line of
 `release-please-config.json`, and the note is signed and pushed in one act
 with the commit:
@@ -273,8 +305,8 @@ with the commit:
 { "landing-notes": { "refs/notes/caliper": "caliper keep" } }
 ```
 
-A read with no records takes the links from the last note at or before the
-commit. A plain clone does not fetch notes, so fetch them once, or have each
+A read with no records or no findings takes them from the last note at or
+before the commit. A plain clone does not fetch notes, so fetch them once, or have each
 fetch bring them:
 
 ```sh
@@ -418,7 +450,7 @@ caliper gate --sarif dist/caliper.sarif    # and write what it found
 - It needs the history back to that commit. In GitHub Actions, check out with
   `fetch-depth: 0`.
 
-Where landings keep links a plan resolved (`caliper keep`), the gate trusts
+Where landings keep links or findings (`caliper keep`), the gate trusts
 a kept note only when a signer the clone allows signed it. It reads git's own
 setting, which no commit can change:
 

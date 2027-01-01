@@ -194,7 +194,7 @@ type said struct {
 }
 
 func about(part facts.ID, kind, name, value string) said {
-	return said{grain: part.Grain(), kind: kind, text: short(moduleLabel(part)) + " " + short(name), value: short(value)}
+	return said{grain: part.Grain(), kind: kind, text: partLabel(part) + " " + short(name), value: short(value)}
 }
 
 func (s said) String() string {

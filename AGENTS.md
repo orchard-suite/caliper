@@ -19,7 +19,7 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
 | `internal/facts` | The map: every kind of fact, and the name each one keeps |
-| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, and one reader for each language |
+| `internal/read` | Fills the map at a commit, asks the readers, and carries facts from one commit to another. Holds the history and size readers, one reader for each language, and the reader of findings files |
 | `internal/terraform` | What Terraform code, an `infra.yaml`, a company's list of roots, and the records of what each apply resolved say, from their text alone |
 | `internal/typescript` | What the TypeScript reader knows of the language: it finds imports in text and works out where each one leads |
 | `internal/git` | The only code that runs git: files, their lines, where each one moved, and what each commit touched |
@@ -94,7 +94,17 @@ meets first:
   findings, traces) joins what `Checkout.Keep` encodes, never a second note.
   Old notes must read back at every later version (`facts.Format`).
 - What a drop reader is brought speaks for the working tree and HEAD alone.
-  Any other commit gets what was kept (`Checkout.Plans`).
+  Any other commit gets what was kept (`Checkout.Plans`). Findings are of
+  files, so they speak for one tree: the edits where there are any, and else
+  HEAD. What was kept of a file is carried to the commit asked for
+  (`Checkout.landed`).
+- A command that tells of findings sets `target.findings`. Any other never
+  reads the file, so neither its size nor a fault in it costs the edit hook.
+- A findings file that does not tell all is an error. A checker that ran and
+  found nothing leaves `facts.KindRan`; without it, what it finds is not
+  known, which is never the same as none.
+- A finding keeps its checker, its rule, and a count, never the checker's
+  message: a message may quote a secret, and a note is pushed.
 - The map holds each commit as a change, never a count worked out from
   them. How often a file changed, who changed it, and which files change
   together are read from the changes by an engine.
