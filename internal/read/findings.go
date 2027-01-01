@@ -87,6 +87,31 @@ func addFindings(m, from *facts.Map) error {
 	return nil
 }
 
+// Ran answers which checkers had looked by the last landing at or before
+// a commit, and none of what they found. So it follows no file to the name it
+// has now, and costs no more than the note.
+func (c *Checkout) Ran(ctx context.Context, commit string) (*facts.Map, error) {
+	if commit == c.edits {
+		commit = c.head
+	}
+	kept, _, err := c.kept(ctx, commit)
+	if err != nil {
+		return nil, err
+	}
+	ran := facts.New()
+	if kept == nil {
+		return ran, nil
+	}
+	for _, f := range kept.Measures() {
+		if strings.HasPrefix(f.Kind, facts.KindRan) {
+			if err := ran.AddMeasure(f); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return ran, nil
+}
+
 // found answers what the findings files at a path say of the tree on a map. A
 // whole path in them starts at the top of this worktree, or of another one
 // named.

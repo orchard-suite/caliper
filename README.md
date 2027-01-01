@@ -45,6 +45,7 @@ This repository's own files are no plugin to install: they hold no program.
 | `caliper gate` | Stops a change that breaks a law anew or grew past its plan, before it lands |
 | `caliper plan` | Prints a plan of the parts a change will touch, for someone to agree to |
 | `caliper laws` | Shows a repository's own structure laws, and what breaks each |
+| `caliper checkers` | Names the free linters and scanners that fit a repository, and how to add them |
 | `caliper hook` | Answers an agent's runtime after each edit; the plugin starts it |
 | `caliper keep` | Prints what git cannot give again about HEAD, for a landing to keep |
 | `caliper mcp` | Serves the agent tools, on standard input and output |
@@ -292,9 +293,11 @@ CALIPER_FINDINGS=out caliper shape --since main --level file
   is edited. Any other commit has the findings kept with its landing.
 - It runs no checker. A file that does not read, or a checker that says its own
   run failed, stops the command, since old findings would look mended. Only
-  `caliper shape --since` and `caliper keep` read findings, and `caliper gate`,
-  `caliper laws`, and `caliper check` where a law
+  `caliper shape --since`, `caliper checkers`, and `caliper keep` read findings,
+  and `caliper gate`, `caliper laws`, and `caliper check` where a law
   [holds what a checker finds](#hold-what-a-checker-finds).
+
+On a [first run](#first-run), Caliper names free checkers to start with.
 
 Git cannot give those links and findings again, so a landing keeps them.
 `caliper keep` prints the text of a git note for HEAD: the links in
@@ -340,6 +343,24 @@ What git can answer again is cached in the clone's git directory, under
 
 `orrery.yaml` lists the domains the product is made of, and each feature
 from the release that ships it.
+
+## First run
+
+A repository with no linter or scanner has no findings to read. Until one has
+reported, `caliper shape` and `caliper hot` open with one line that names the
+free checkers that fit. `caliper checkers` then says how to add each: what it
+looks for, the command that writes its SARIF file, what it needs first, and its
+license. An agent can read that and add them to the repository's own check.
+A law can then [hold what they find](#hold-what-a-checker-finds).
+
+- What fits is told from the names of the files: their languages, and files
+  such as a lockfile. Files under `node_modules`, `vendor`, and `testdata` do
+  not count.
+- The line goes once a checker has reported and a landing kept it, or when
+  `CALIPER_FINDINGS` is set. An answer about a commit named with `--at` has no
+  such line.
+- Caliper installs and runs none of them, and ships no rule. Each one reports
+  what the repository's own settings for it say.
 
 ## Write a law
 

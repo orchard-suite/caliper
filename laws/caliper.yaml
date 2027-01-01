@@ -8,6 +8,7 @@ parts:
   git: ./internal/git
   map: ./internal/facts
   engines:
+    - ./internal/checkers
     - ./internal/delta
     - ./internal/graph
     - ./internal/history

@@ -32,6 +32,9 @@ type target struct {
 	// onto is the commit a change lands on, for the gate alone: the one that
 	// ontoVar speaks for.
 	onto string
+	// hints says the answer's head may name free checkers, and after the read
+	// that what the last landing kept could be asked.
+	hints bool
 }
 
 // newTarget answers a command's flags with the shared ones on them.
@@ -189,6 +192,15 @@ func (t *target) open(use func(c *read.Checkout) error) (err error) {
 
 // mapOf reads one commit.
 func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (*facts.Map, error) {
+	// The last landing's note is read beside the code, so it adds no wait.
+	ran := make(chan *facts.Map, 1)
+	if t.hints {
+		go func() {
+			// A note that does not read costs the hint, and never the answer.
+			m, _ := c.Ran(t.call.ctx, commit)
+			ran <- m
+		}()
+	}
 	m, err := c.At(t.call.ctx, commit, slices.Concat(readers, read.Code)...)
 	if err != nil {
 		return nil, err
@@ -203,6 +215,14 @@ func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (
 	} else if t.findings {
 		if err := c.Findings(t.call.ctx, m, commit, t.call.getenv(findingsVar)); err != nil {
 			return nil, fmt.Errorf("the findings reader: %w", err)
+		}
+	}
+	if t.hints {
+		looked := <-ran
+		if t.hints = looked != nil; t.hints {
+			if err := m.Merge(looked); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := read.RootOrder(m, t.call.getenv(rootsVar)); err != nil {
