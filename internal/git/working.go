@@ -45,7 +45,7 @@ func (r *Repo) Working(ctx context.Context) (_ *Working, err error) {
 	}
 	r.told.know(head)
 	clean := &Working{Repo: r, Head: head, Commit: head}
-	top, held, err := r.top(ctx)
+	top, held, err := r.Top(ctx)
 	if err != nil || !held {
 		return clean, err
 	}
@@ -102,9 +102,9 @@ func (r *Repo) Working(ctx context.Context) (_ *Working, err error) {
 	return dirty, nil
 }
 
-// top answers the directory the working tree starts at, and false when there
+// Top answers the directory the working tree starts at, and false when there
 // is none here.
-func (r *Repo) top(ctx context.Context) (string, bool, error) {
+func (r *Repo) Top(ctx context.Context) (string, bool, error) {
 	out, err := run(ctx, nil, nil, "-C", r.start, "rev-parse", "--is-inside-work-tree", "--show-toplevel")
 	inside, top, _ := strings.Cut(strings.TrimRight(string(out), "\r\n"), "\n")
 	if strings.TrimSpace(inside) == "false" {

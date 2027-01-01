@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/orchard-suite/caliper/internal/gittest"
@@ -57,5 +59,46 @@ func TestLinksAPlanResolvedShowAndAreKept(t *testing.T) {
 
 	if code, _, _ := run("keep", "--repo", r.Dir, "--at", first); code != exitUsage {
 		t.Errorf("caliper keep --at = %d", code)
+	}
+}
+
+func TestWhatACheckerFoundShowsAndIsKept(t *testing.T) {
+	r := gittest.New(t)
+	r.Write(".gitignore", "out/\n")
+	body := strings.Repeat("const shop = open()\n", 20)
+	r.Write("web/cart.js", body)
+	first := r.Commit("start")
+	lint := func(results ...string) {
+		r.Write("out/lint.sarif", `{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "lint"}}, "results": [`+strings.Join(results, ",")+`]}]}`)
+	}
+	found := func(rule, file string, line int) string {
+		return fmt.Sprintf(`{"ruleId": %q, "message": {"text": "a secret"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": %q}, "region": {"startLine": %d}}}]}`, rule, file, line)
+	}
+	lint(found("unused", "web/cart.js", 3), found("stale", "out/made.js", 1))
+	t.Setenv(findingsVar, "out")
+	code, text, stderr := run("keep", "--repo", r.Dir)
+	if code != exitOK || strings.Contains(text, "a secret") {
+		t.Fatalf("caliper keep = %d %q %q", code, text, stderr)
+	}
+	says(t, stderr, "2 findings from checkers, 1 of them in no file of this commit, to keep")
+	r.Git("notes", "--ref", "refs/notes/caliper", "add", "-m", text, "HEAD")
+
+	r.Git("mv", "web/cart.js", "web/basket.js")
+	r.Write("web/basket.js", "// first\n"+body)
+	lint(found("unused", "web/basket.js", 4), found("shadow", "web/basket.js", 9), found("stale", "out/made.js", 2))
+	out := shape(t, r, "--since", first, "--level", "file")
+	says(t, out, "moved    file      web/cart.js to web/basket.js", "new      finding   web/basket.js lint shadow: 1 time")
+	if strings.Contains(out, "unused") || strings.Contains(out, "stale") {
+		t.Errorf("an old finding reads as new:\n%s", out)
+	}
+	lint(found("unused", "web/basket.js", 4))
+	says(t, shape(t, r, "--since", first), "gone     finding   the repository lint stale: 1 time")
+
+	// Only an answer that tells of findings reads the file.
+	r.Write("out/lint.sarif", "cut off")
+	for want, args := range map[int][]string{exitOK: {"ties", "web"}, exitFailed: {"shape", "--since", first}} {
+		if code, out, stderr := run(append(args, "--repo", r.Dir)...); code != want {
+			t.Errorf("caliper %v = %d, want %d\n%s%s", args, code, want, out, stderr)
+		}
 	}
 }

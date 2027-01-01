@@ -26,6 +26,10 @@ type target struct {
 	head     string // the commit a working tree is checked out at, once read
 	edited   bool   // it is a working tree with edits, once read
 	shallow  bool   // the clone lacks older history, once read
+	// findings says the answer tells of what checkers found. A findings file
+	// can be large, and one that does not read stops the command, so only such
+	// an answer waits for it.
+	findings bool
 }
 
 // newTarget answers a command's flags with the shared ones on them.
@@ -97,6 +101,10 @@ const rootsVar = "CALIPER_ROOTS"
 // plansVar names the variable that says which folder holds the records the
 // infra tool wrote beside each apply.
 const plansVar = "CALIPER_PLANS"
+
+// findingsVar names the variable that says which file or folder holds the
+// SARIF the repository's own checkers left.
+const findingsVar = "CALIPER_FINDINGS"
 
 // read answers the map of what was asked for: its code, in every language
 // Caliper reads, and the facts of the readers named.
@@ -181,6 +189,11 @@ func (t *target) mapOf(c *read.Checkout, commit string, readers []read.Reader) (
 	}
 	if err := c.Plans(t.call.ctx, m, commit, os.Getenv(plansVar)); err != nil {
 		return nil, fmt.Errorf("the plans reader: %w", err)
+	}
+	if t.findings {
+		if err := c.Findings(t.call.ctx, m, commit, os.Getenv(findingsVar)); err != nil {
+			return nil, fmt.Errorf("the findings reader: %w", err)
+		}
 	}
 	if err := read.RootOrder(m, os.Getenv(rootsVar)); err != nil {
 		return nil, fmt.Errorf("%s: %w", rootsVar, err)
