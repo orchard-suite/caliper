@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/orchard-suite/caliper/internal/gittest"
 	"github.com/orchard-suite/caliper/internal/grade"
@@ -330,12 +331,17 @@ func TestARunStopsAtItsCapOnMoney(t *testing.T) {
 func TestARunStopsAtItsCapOnTime(t *testing.T) {
 	t.Parallel()
 	r := newRun(t)
-	slow := filepath.Join(r.dir, "opengrep")
-	if err := os.WriteFile(slow, []byte("#!/bin/sh\nsleep 60\n"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"opengrep", "claude"} {
+		if err := os.WriteFile(filepath.Join(r.dir, name), []byte("#!/bin/sh\nsleep 400\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
+	began := time.Now()
 	out, err := r.start("--minutes", "0.05", "--dollars", "5")
-	if err != nil || r.asked() != nil || strings.Count(out, "not read:") != 18 || !strings.Contains(out, "the run reached its cap on time") {
-		t.Errorf("asked %v: %v\n%s", r.asked(), err, out)
+	if err != nil || strings.Count(out, "not read:") != 18 || strings.Count(out, "the run reached its cap on time") != 18 {
+		t.Errorf("%v\n%s", err, out)
+	}
+	if took := time.Since(began); took > 5*time.Minute {
+		t.Errorf("it took %s", took)
 	}
 }

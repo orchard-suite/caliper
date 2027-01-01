@@ -137,9 +137,9 @@ func (g *grading) at(s *grade.Set, name string) (string, error) {
 	return filepath.Join(g.fetched, name), nil
 }
 
-// code answers a case's files, and its answers in them.
-func (g *grading) code(s *grade.Set, c grade.Case) (map[string]string, grade.Answers, error) {
-	files, err := g.tree(s, c)
+// code answers a case's wanted files, and its answers in them.
+func (g *grading) code(s *grade.Set, c grade.Case, want func(path string) bool) (map[string]string, grade.Answers, error) {
+	files, err := g.tree(s, c, want)
 	if err != nil {
 		return nil, grade.Answers{}, err
 	}
@@ -147,13 +147,13 @@ func (g *grading) code(s *grade.Set, c grade.Case) (map[string]string, grade.Ans
 	return files, a, err
 }
 
-func (g *grading) tree(s *grade.Set, c grade.Case) (map[string]string, error) {
+func (g *grading) tree(s *grade.Set, c grade.Case, want func(path string) bool) (map[string]string, error) {
 	dir, err := g.at(s, c.Repository+c.Folder)
 	if err != nil {
 		return nil, err
 	}
 	if c.Folder != "" {
-		return read.Folder(dir, c.Lays)
+		return read.Folder(dir, want)
 	}
 	repo, err := read.Open(g.call.ctx, dir)
 	if err != nil {
@@ -163,7 +163,7 @@ func (g *grading) tree(s *grade.Set, c grade.Case) (map[string]string, error) {
 	if c.State == grade.Before {
 		rev += "^"
 	}
-	return repo.Tree(g.call.ctx, rev, c.Lays)
+	return repo.Tree(g.call.ctx, rev, want)
 }
 
 // each hands over every case, and says which one failed.
@@ -185,7 +185,7 @@ func (g *grading) layOut() error {
 	asked := grade.Pick(g.reviews, g.sets)
 	var lines []string
 	err := g.each(func(s *grade.Set, c grade.Case) error {
-		files, _, err := g.code(s, c)
+		files, _, err := g.code(s, c, c.Lays)
 		if err != nil {
 			return err
 		}
@@ -226,7 +226,8 @@ func reading(text string) grade.Reading {
 // graded reads what every checker left of every case.
 func (g *grading) graded() (cases []grade.Graded, checkers []string, err error) {
 	err = g.each(func(s *grade.Set, c grade.Case) error {
-		_, a, err := g.code(s, c)
+		// An answer is always in the scope, so the rest of the code is not read.
+		_, a, err := g.code(s, c, func(path string) bool { return c.Lays(path) && grade.Within(path, c.Scope) })
 		if err != nil {
 			return err
 		}

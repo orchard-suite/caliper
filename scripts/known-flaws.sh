@@ -62,6 +62,7 @@ within() {
   perl -e '
     my $most = shift; my $child = fork();
     if (!$child) { setpgrp(0, 0); exec @ARGV or exit 127 }
+    setpgrp($child, $child); # here too, since the child may not have yet when the time is up
     for my $s (qw(INT TERM)) { $SIG{$s} = sub { kill "TERM", -$child; exit 130 } }
     $SIG{ALRM} = sub { kill "TERM", -$child; sleep 2; kill "KILL", -$child; waitpid($child, 0); exit 124 };
     alarm($most); waitpid($child, 0); exit($? & 127 ? 1 : $? >> 8)' "$@"
