@@ -41,6 +41,9 @@ It reads the last commit, never edits that are not committed. Name another with
 `--at`. It takes minutes, so run it in the background. `--sarif FILE` leaves a
 copy in SARIF. `--help` lists the rest.
 
+It needs `bash`, git, and a `claude` program that can reach a model. In a
+sandbox that is the one you run in, and it needs no sign-in.
+
 When it stops on its cap with no answer, nothing was kept. Raise the cap or
 narrow `--scope`. When only the second pass stopped, every claim is kept as
 unsure.
@@ -60,6 +63,10 @@ the same command in a clone that stays:
 ```text
 0 5 * * 1  cd /srv/clones/acme && git pull -q && bash <this folder>/review.sh --dollars 3 --due
 ```
+
+Where nobody's machine should do it, each release of Caliper has an image that
+runs the same command in a container, and the scanner's rules too. Its README
+says how, under "Scan in a container".
 
 ## Report
 

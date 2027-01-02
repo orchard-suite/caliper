@@ -21,6 +21,8 @@ installed on machines, not a member. `README.md` says what it does today.
 | `internal/sarif` | Writes what the gate found, and what the AI reviewer did, in SARIF, the standard format for findings |
 | `internal/review` | The engine behind the AI reviewer: holds each claim of a model to the code, settles it by what a second model said, and says which parts were read and which are due. It calls no model |
 | `skills/security-review` | The skill, the two prompts that are the reviewer's method, the script that runs both models, and the one that runs the scanner to prove a rule |
+| `skills/security-review/scan.py`, `scan.json` | The rule scan: runs Opengrep on a commit by the open rules, an organization's, and the repository's, and its default settings |
+| `Dockerfile`, `image/job.sh` | The image a release publishes, which runs both scans in a container, and what it does with what is mounted |
 | `internal/grade` | The engine that scores checkers on flaws whose answers are known: reads the case files, finds each answer in the code, and holds findings against them |
 | `internal/whatif` | The what-if engine: adds or moves a link on paper, and asks the law engine and the graph engine again |
 | `laws/caliper.yaml` | Caliper's own structure laws, each with the decision it comes from. This folder is the law path |
@@ -201,6 +203,13 @@ meets first:
   from the model's word. A part with no look was not read, and says so.
 - A command that tells of the reviewer sets `target.reviews`. The gate never
   does. A fault in the reviewer's record is a warning and fails nothing else.
+- The image (`Dockerfile`) holds no key, no sign-in, and no scanner rule. A
+  release's image carries the program that release built (`RELEASE`), never a
+  second build. Its job script works on a copy, since `/code` is read-only, and
+  starts no scanner and no model with the catalog's token.
+- `scan.py` finds the same in the image and on a laptop, by one set of settings.
+  After a change to it, or to the scanner's version, scan a real repository both
+  ways and compare: the check has no container.
 - One reader reads SARIF, `internal/read/sarif.go`, for the map and for a grade.
 - A command becomes an agent's tool by the `tool` words on its line in
   `commands`. The tool carries the program's name, such as `caliper_ties`,
@@ -250,5 +259,5 @@ check times only a small fixed tree.
 Agents push to main. Land with `make land`. Commit as
 `<type>(caliper): <description>`. CI tests on GitHub's hosted runners,
 versions, and publishes the program and the plugin, both signed, for macOS,
-Linux, and Windows on amd64 and arm64. The branch `released` moves last. Never
+Linux, and Windows on amd64 and arm64, and the signed image for linux/amd64. The branch `released` moves last. Never
 version by hand.

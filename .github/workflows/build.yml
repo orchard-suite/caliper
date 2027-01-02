@@ -10,6 +10,9 @@ name: Build
 # The same job then packs the agent plugin around those very files, never a
 # second build, and publishes it signed as
 # ghcr.io/orchard-suite/caliper:plugin-<version> and as a release asset.
+# Once those files are out, a second job puts the one for linux/amd64 in an
+# image with the scanner and what a review needs, and publishes it signed, with
+# an SBOM, as ghcr.io/orchard-suite/caliper:<version>.
 
 on:
   workflow_call:
@@ -64,3 +67,19 @@ jobs:
             skills skills
             LICENSE LICENSE
           release-assets: 'true'
+
+  # After the program, since the image carries that very file.
+  image:
+    needs: cli
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: orchard-suite/pipelines/actions/image@v2
+        with:
+          tag: ${{ inputs.tag }}
+          image: ghcr.io/orchard-suite/caliper
+          build-args: RELEASE=${{ inputs.tag }}
+          description: "caliper: a repository scanned for security flaws in a container"

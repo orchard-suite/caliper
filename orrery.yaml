@@ -247,6 +247,14 @@ features:
   doc: caliper/domains-and-features#flaw-to-rule
   surfaces:
     commands: [caliper rule]
+# Its door is the image each release publishes, which the catalog has no kind of
+# surface for. The commands it runs are under features of their own.
+- id: scan-image
+  title: Scans in a container
+  domain: reviewer
+  status: released
+  since: 0.0.31
+  doc: caliper/domains-and-features#scan-image
 # Plumbing: what the program says about itself.
 - id: version
   title: Version and help
