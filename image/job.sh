@@ -71,6 +71,9 @@ leave() {
   cp "$1" "/out/$2.part"
   mv "/out/$2.part" "/out/$2"
 }
+# shown passes on what caliper printed. The copy is gone in a moment, so the
+# call that reads the next page names none: `caliper` here makes its own.
+shown() { sed "s| --repo $work/code||"; }
 writable() { [ -d /out ] && [ -w /out ] || fail "/out cannot be written; mount a folder that user $(id -u) may write"; }
 
 [ $# -gt 0 ] || refuse "name a command"
@@ -96,7 +99,7 @@ case $command in
   review)
     writable
     copy
-    "$review/review.sh" "$@"
+    "$review/review.sh" "$@" | shown
     # Nothing is there when this only asked for help.
     [ ! -s .git/caliper/review.sarif ] || leave .git/caliper/review.sarif review.sarif
     ;;
