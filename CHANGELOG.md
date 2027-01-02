@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.31](https://github.com/orchard-suite/caliper/compare/v0.0.30...v0.0.31) (2027-01-02)
+
+### Features
+
+* **caliper:** scan for security flaws in a container ([0235f7e](https://github.com/orchard-suite/caliper/commit/0235f7e5119e20608f17ac3209818590880045b4))
+
 ## [0.0.30](https://github.com/orchard-suite/caliper/compare/v0.0.29...v0.0.30) (2027-01-02)
 
 ### Bug Fixes
