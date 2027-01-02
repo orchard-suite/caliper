@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.32](https://github.com/orchard-suite/caliper/compare/v0.0.31...v0.0.32) (2027-01-02)
+
+### Bug Fixes
+
+* **caliper:** name a next page that can be read ([f7a16b8](https://github.com/orchard-suite/caliper/commit/f7a16b8ca84c9d46caae3c48e8cfaa8ce1d1e40c))
+
 ## [0.0.31](https://github.com/orchard-suite/caliper/compare/v0.0.30...v0.0.31) (2027-01-02)
 
 ### Features
