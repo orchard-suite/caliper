@@ -30,7 +30,7 @@ jobs:
     with:
       tag: ${{ needs.version.outputs.tag }}
 
-  # Last, the branch `released` moves here, once both artifacts exist and are
+  # Last, the branch `released` moves here, once all it publishes exists and is
   # signed. A marketplace that follows it never sees a release half made.
   released:
     needs: [version, build]

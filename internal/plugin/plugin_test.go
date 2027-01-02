@@ -271,7 +271,7 @@ func TestThePluginBringsTheSecurityReview(t *testing.T) {
 			t.Errorf("the skill does not say it is for when %s", when)
 		}
 	}
-	for _, name := range []string{"review.sh", "rule.sh"} {
+	for _, name := range []string{"review.sh", "rule.sh", "scan.py"} {
 		script, err := os.Stat(filepath.Join(repository, "skills", "security-review", name))
 		if err != nil || runtime.GOOS != "windows" && script.Mode()&0o100 == 0 {
 			t.Errorf("%s does not run: %v", name, err)

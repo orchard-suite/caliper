@@ -1,0 +1,46 @@
+{
+  "open": {
+    "from": "https://github.com/opengrep/opengrep-rules",
+    "commit": "f1d2b562b414783763fd02a6ed2736eaed622efa",
+    "folders": {
+      "go": ["go"],
+      "typescript": ["javascript", "typescript"],
+      "python": ["python"],
+      "csharp": ["csharp"],
+      "java": ["java"],
+      "kotlin": ["kotlin"],
+      "swift": ["swift"],
+      "rust": ["rust"],
+      "c": ["c"],
+      "php": ["php"],
+      "ruby": ["ruby"],
+      "shell": ["bash"],
+      "html": ["html"],
+      "docker": ["dockerfile"],
+      "terraform": ["terraform"],
+      "yaml": ["yaml"]
+    }
+  },
+  "languages": {
+    "go": ["*.go"],
+    "typescript": ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.vue"],
+    "python": ["*.py"],
+    "csharp": ["*.cs"],
+    "java": ["*.java"],
+    "kotlin": ["*.kt", "*.kts"],
+    "swift": ["*.swift"],
+    "rust": ["*.rs"],
+    "c": ["*.c", "*.h", "*.cc", "*.cpp", "*.hpp", "*.ino"],
+    "php": ["*.php"],
+    "ruby": ["*.rb"],
+    "shell": ["*.sh", "*.bash"],
+    "html": ["*.html", "*.htm"],
+    "docker": ["Dockerfile", "*.Dockerfile", "*.dockerfile"],
+    "terraform": ["*.tf"],
+    "yaml": ["*.yaml", "*.yml"]
+  },
+  "skip": ["node_modules", "vendor", "third_party", "dist", "test", "tests", "__tests__", "testdata", "fixtures", "*test.go", "*.test.*", "*.spec.*", "test_*.py", "*_test.py", "conftest.py", "*.min.js", "*.bundle.js", "*.d.ts", "*.pb.go", "*.gen.*", "*_generated.*", "*wwwroot/lib/*"],
+  "seconds_a_rule": 20,
+  "largest_file": 1000000,
+  "off": {}
+}

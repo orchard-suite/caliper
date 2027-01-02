@@ -30,5 +30,6 @@ jobs:
       ref: ${{ inputs.ref }}
       # Everything build.yml publishes and signs.
       artifacts: |
+        ghcr.io/orchard-suite/caliper:{version}
         ghcr.io/orchard-suite/caliper:cli-{version}
         ghcr.io/orchard-suite/caliper:plugin-{version}

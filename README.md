@@ -747,8 +747,12 @@ what was proved wrong, where requests enter, and each part with the commit and
 the day it was last read. A part nobody read says `not read`.
 
 - It costs money, so it does not start without a cap. Each model may go a
-  little past its share before it stops. It needs Claude Code signed in, and
-  `bash`.
+  little past its share before it stops.
+- It needs `bash`, git, and a `claude` program that can reach a model. On a
+  person's machine that is Claude Code, signed in. In a sandbox or a
+  [container](#scan-in-a-container) the program needs no sign-in: it takes the
+  model from `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`. `CLAUDE` names
+  the program when it is not on the path.
 - The models read a clean copy of the commit. They may read and search it, and
   not write, run, or fetch anything.
 - Run it when you want one, or on a schedule that whoever answers for the
@@ -806,6 +810,58 @@ rules where only their owners change them.
 and has none. That proof stays in the clone that made it. The rule is a file, so
 it goes wherever the repository does.
 
+## Scan in a container
+
+Each release publishes an image that runs both scans with nobody's machine: the
+rules, with Opengrep, and the AI review. It is
+`ghcr.io/orchard-suite/caliper:<version>`, for linux/amd64. Take it by its
+digest, and check [its signature](#releases) first.
+
+```sh
+image=ghcr.io/orchard-suite/caliper@sha256:<digest>
+safe="--rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges"
+
+# Once, and again when the rules' commit moves: fetch the open rules.
+docker run $safe -v rules:/cache $image rules
+
+# The rules, with no network. The findings go to out/findings/opengrep.sarif.
+docker run $safe --network none -v "$PWD:/code:ro" -v rules:/cache -v "$out:/out" $image scan
+
+# The same, and then its counts to the catalog.
+docker run $safe -e ORRERY_URL -e ORRERY_TOKEN \
+  -v "$PWD:/code:ro" -v rules:/cache -v "$out:/out" $image scan --push
+
+# The AI review, with a cap. The result goes to out/review.sarif.
+docker run $safe -e ANTHROPIC_BASE_URL -e ANTHROPIC_AUTH_TOKEN \
+  -v "$PWD:/code:ro" -v "$out:/out" $image review --dollars 3 --due
+```
+
+- It runs as user 10001, or any other, with no special rights. The code is
+  mounted read-only, and each job works on a copy in `/tmp`. `/out` and `/cache`
+  are the only places it writes, so that user must be able to.
+- It reads the last commit, never edits. `/code` is a clone with its `.git`, and
+  a worktree alone is not one. `--push` needs all of its history.
+- **The image holds no key and no sign-in.** The review's `claude` takes the
+  model from the two variables, as it does in an agent's sandbox. `ANTHROPIC_BASE_URL`
+  may be a gateway that adds the real key, and `ANTHROPIC_AUTH_TOKEN` is then
+  whatever that gateway asks for.
+- **It holds no scanner rule.** The open rules are fetched at one pinned commit.
+  Their license, the Commons Clause, forbids selling them on.
+- Mount a folder at `/config` to scan by your own settings. It holds
+  `config.json`, a copy of `skills/security-review/scan.json` to change, and
+  your own rules in `rules/`. `off` in it names an open rule to leave out, with
+  the reason. A repository's own rules, in its `laws/scan/`, run too.
+- A rule under `rules/across/` or `laws/scan/across/` follows data from file to
+  file, and needs `interfile: true` in its options.
+- Ignore files and `nosemgrep` comments in the code count for nothing.
+- `scan --push` sends what [`caliper push`](#push-the-numbers-to-the-catalog)
+  sends. Keep one `/out` for each repository: a scan then counts what the last
+  review found too, and `review --due` knows what was read.
+- What `/out` holds says where open flaws are. Guard it.
+
+The scan is a script, `skills/security-review/scan.py`, so the same one runs on
+a laptop: `scan.py rules`, then `scan.py findings DIR`.
+
 ## Score a checker on known flaws
 
 How many real flaws does your code scanner find, and would an AI reviewer
@@ -820,7 +876,8 @@ follows data told to follow it across files, and then Caliper's own AI reviewer,
 as the plugin ships it. It
 scores each alone and both together, by language, and names what each missed.
 It fetches Opengrep and its open rules at one version each, and keeps them
-outside this repository. It needs `jq`, `perl`, Go, and Claude Code signed in.
+outside this repository. It needs `jq`, `perl`, Go, and a `claude` program that
+can reach a model.
 
 Someone starts it by hand. It refuses to run without a cap on time and on
 money, and in a pipeline or a git hook. A run that stopped goes on with the
@@ -892,14 +949,15 @@ make plugin   # the plugin as a release ships it; claude --plugin-dir . runs it
 
 ## Releases
 
-A release builds each program once and publishes the same files three ways:
+A release builds each program once and publishes the same files four ways:
 
 | What | Where |
 | --- | --- |
 | The program for each system, with `SHA256SUMS` | The release's files, and one signed artifact, `ghcr.io/orchard-suite/caliper:cli-<version>` |
 | The plugin, a zip that holds those very programs and their sums in `bin/SHA256SUMS` | The release's files, and one signed artifact, `ghcr.io/orchard-suite/caliper:plugin-<version>` |
+| The [image that scans](#scan-in-a-container), which holds the program for linux/amd64 | One signed image with an SBOM, `ghcr.io/orchard-suite/caliper:<version>` |
 
-Both artifacts are signed with no key, by this repository's own build:
+All three are signed with no key, by this repository's own build:
 
 ```sh
 cosign verify ghcr.io/orchard-suite/caliper:plugin-<version> \
@@ -907,7 +965,7 @@ cosign verify ghcr.io/orchard-suite/caliper:plugin-<version> \
   --certificate-identity https://github.com/orchard-suite/caliper/.github/workflows/build.yml@refs/heads/main
 ```
 
-The branch `released` moves to a release only once both are published and
+The branch `released` moves to a release only once all are published and
 signed. Follow it, never the newest tag.
 
 **In a pipeline**, take `cli-<version>` at the version the plugin has. A
