@@ -63,9 +63,10 @@ func Push(key, commit string, when time.Time, n numbers.Numbers) []Request {
 // repository is what is written on the repository. A number that is not known
 // goes as null, so the hub lets go of the one it has.
 func repository(commit string, n numbers.Numbers) map[string]any {
-	fields := map[string]any{commitField: commit, read(findings): nil, kinds: nil, foundText: nil}
+	fields := map[string]any{commitField: commit, read(findings): nil, kinds: nil, checkers: nil, foundText: nil}
 	if n.Found.Known {
 		fields[read(findings)], fields[kinds], fields[foundText] = n.Found.Total, orNone(n.Found.Kinds), n.Found.Text()
+		fields[checkers] = n.Found.Ran
 	}
 	for name, one := range map[string]numbers.Number{changeSpread: n.Spread, oldBreaks: n.OldBreaks, hiddenTies: n.HiddenTies} {
 		fields[read(name)] = one.Value

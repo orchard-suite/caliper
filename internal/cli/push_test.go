@@ -169,7 +169,7 @@ func TestPushSendsTheNumbersWorkedOutByHand(t *testing.T) {
 	if math.Abs(spread-math.Pow(7*32, 1.0/6)) > 1e-9 {
 		t.Errorf("the change spread is %v", spread)
 	}
-	for field, want := range map[string]any{"structure_old_breaks_read": 3.0, "structure_hidden_ties_read": 1.0, "findings_total_read": nil, "findings_by_kind": nil} {
+	for field, want := range map[string]any{"structure_old_breaks_read": 3.0, "structure_hidden_ties_read": 1.0, "findings_total_read": nil, "findings_by_kind": nil, "findings_checkers": nil} {
 		if got, held := p.fields[field]; !held || got != want {
 			t.Errorf("%s = %v, want %v", field, got, want)
 		}
@@ -231,6 +231,9 @@ func TestWhatIsNotKnownIsNeverSentAsNone(t *testing.T) {
 	p, _ = printed(t, r)
 	if kinds, is := p.fields["findings_by_kind"].([]any); p.fields["findings_total_read"] != 0.0 || !is || len(kinds) != 0 {
 		t.Errorf("findings = %v, by kind %v", p.fields["findings_total_read"], p.fields["findings_by_kind"])
+	}
+	if ran := fmt.Sprint(p.fields["findings_checkers"]); ran != "[lint]" {
+		t.Errorf("the checkers that ran are sent as %s, want [lint]", ran)
 	}
 }
 

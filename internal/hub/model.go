@@ -63,6 +63,7 @@ const (
 	commitField  = "structure_commit"
 	findings     = "findings_total"
 	kinds        = "findings_by_kind"
+	checkers     = "findings_checkers"
 	foundText    = "findings_evidence"
 )
 
@@ -95,6 +96,7 @@ func blueprints() []Blueprint {
 		commitField: written("string", "Structure read at", "The commit the structure numbers were read from."),
 		kinds:       written("array", "Findings by kind", "How many times each rule of each checker was met. Empty when no checker is known to have run."),
 	}
+	fields[checkers] = written("array", "Checkers that looked", "The checkers that say they ran, those that found nothing too. Empty when none is known to have run.")
 	fields[foundText] = written("string", "Findings, the most met", "The kinds of finding met most, in words.")
 	pair(fields, findings, number("Findings", "What the repository's own checkers found. Empty when none is known to have run."))
 	for _, n := range []struct{ name, title, says string }{

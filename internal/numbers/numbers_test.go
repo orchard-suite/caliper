@@ -221,7 +221,7 @@ func TestFindingsAreCountedByKind(t *testing.T) {
 	find(b, "lint", "unused", 3)
 	find(b, "lint", "shadow", 1)
 	find(b, "scan", "key", 4)
-	want := Found{Known: true, Total: 10, Kinds: []Kind{{"lint", "shadow", 1}, {"lint", "unused", 5}, {"scan", "key", 4}}}
+	want := Found{Known: true, Ran: []string{"lint", "scan"}, Total: 10, Kinds: []Kind{{"lint", "shadow", 1}, {"lint", "unused", 5}, {"scan", "key", 4}}}
 	if got, text := want.Text(), "lint unused: 5, scan key: 4, lint shadow: 1"; got != text {
 		t.Errorf("the kinds read %q, want %q", got, text)
 	}
